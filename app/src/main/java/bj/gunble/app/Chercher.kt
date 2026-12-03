@@ -35,7 +35,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -89,8 +89,8 @@ fun Resultats(dico: Dictionnaire, texte: String, liste: LazyListState, ouvrir: (
         if (f.length < 3) emptyList() else dico.expressions.filter { g in Recherche.cleGun(it.gun) || f in Recherche.cleFr(it.fr) }
     }
     val total = mots.size + expressions.size
-    val focus = LocalFocusManager.current
-    LaunchedEffect(liste.isScrollInProgress) { if (liste.isScrollInProgress) focus.clearFocus() }
+    val touches = LocalSoftwareKeyboardController.current
+    LaunchedEffect(liste.isScrollInProgress) { if (liste.isScrollInProgress) touches?.hide() }
     val clavier = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -130,7 +130,7 @@ private fun Carte(premier: Boolean, dernier: Boolean, titre: String, texte: Stri
         Modifier.align(Alignment.CenterStart).padding(start = 22.u, end = if (dernier) 50.u else 22.u, top = 8.u, bottom = 12.u),
     ) {
         Mot(
-            titre, Modifier.padding(end = if (e != null) 110.u else 0.dp), taille = if (e == null || titre.length > 14) 32 else 44,
+            titre, Modifier.padding(end = if (e != null) 120.u else 0.dp), taille = if (e == null || titre.length > 14) 32 else 44,
             gras = true, lignes = 3,
         )
         Mot(texte, taille = 23, couleur = Doux, lignes = 2)

@@ -121,11 +121,7 @@ fun Ecran(etat: Etat = viewModel()) {
     }
 
     val dico = etat.dico
-    if (dico == null) {
-        Globe()
-        return
-    }
-    val fiche = remember(ouverte, dico) { dico.entrees.find { it.id == ouverte } }
+    val fiche = remember(ouverte, dico) { dico?.entrees?.find { it.id == ouverte } }
     val vue = when {
         page == Page.DEFINITION && fiche != null -> "mot:$ouverte"
         page != Page.RECHERCHE && page != Page.DEFINITION -> page.name
@@ -143,7 +139,7 @@ fun Ecran(etat: Etat = viewModel()) {
             rechercher = { menu = false; page = Page.RECHERCHE },
         )
         Crossfade(vue, Modifier.weight(1f), animationSpec = tween(220), label = "page") { v ->
-            when (v) {
+            if (dico != null) when (v) {
                 "accueil" -> Accueil(dico)
                 "resultats" -> Resultats(dico, texte, liste) { ouverte = it; aller(Page.DEFINITION) }
                 Page.VERIFIER.name -> Verifier(etat, dico)

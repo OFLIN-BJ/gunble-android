@@ -4,17 +4,17 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.MaterialTheme
@@ -104,6 +104,10 @@ fun Dur(
     textAlign = alignement, lineHeight = interligne, letterSpacing = espace, maxLines = lignes, overflow = TextOverflow.Ellipsis,
 )
 
+/** Adventor est dessinée haut dans sa ligne : à ajouter quand un texte est centré dans un cadre. */
+@Composable
+fun Modifier.recentre(taille: Number) = offset(y = (taille.toFloat() * 0.1f).u)
+
 /** Texte venu du dictionnaire (mots, sens, phrases). */
 @Composable
 fun Mot(
@@ -157,7 +161,7 @@ fun Bouton(
         modifier.clip(forme).background(c).clickable(enabled = actif, role = Role.Button, onClick = action)
             .heightIn(min = 48.dp).padding(horizontal = 16.u, vertical = 10.u),
         contentAlignment = Alignment.Center,
-    ) { Dur(texte, taille = 25, couleur = encre, alignement = TextAlign.Center) }
+    ) { Dur(texte, Modifier.recentre(25), taille = 25, couleur = encre, alignement = TextAlign.Center) }
 }
 
 /** Choix entre deux ou trois vues. */
@@ -174,9 +178,9 @@ fun Choix(noms: List<String>, choisi: Int, change: (Int) -> Unit) =
 
 @Composable
 fun Etiquette(texte: String, couleur: Color, modifier: Modifier = Modifier, forme: Shape) = Box(
-    modifier.clip(forme).background(couleur).defaultMinSize(minWidth = 112.u, minHeight = 36.u).padding(start = 14.u, end = 20.u, bottom = 2.u),
+    modifier.clip(forme).background(couleur).defaultMinSize(minWidth = 112.u, minHeight = 36.u).padding(start = 16.u, end = 20.u),
     contentAlignment = Alignment.Center,
-) { Dur(texte, taille = 25, couleur = Color.White, lignes = 1) }
+) { Dur(texte, Modifier.recentre(27), taille = 27, couleur = Color.White, interligne = 1.2.em, lignes = 1) }
 
 @Composable
 fun Croix(nom: String, modifier: Modifier = Modifier, action: () -> Unit) = Box(
@@ -227,16 +231,20 @@ fun ChampGun(valeur: TextFieldValue, change: (TextFieldValue) -> Unit, titre: St
             valeur, change, Modifier.fillMaxWidth().semantics { contentDescription = titre }, textStyle = styleChamp(30),
             cursorBrush = SolidColor(Color.White), singleLine = lignes == 1, minLines = lignes, decorationBox = { CadreChamp(it) },
         )
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.u)) {
-            LETTRES.forEach { l -> Touche(l, l, Gris) { inserer(l) } }
-            TONS.forEach { (vu, t) -> Touche("◌$t", "ton $vu", Color(0xFF2A2A2A)) { inserer(t) } }
+        (LETTRES.map { it to it } + TONS).chunked(5).forEach { rang ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.u)) {
+                rang.forEach { (vu, t) ->
+                    val ton = vu != t
+                    Touche(vu, if (ton) "ton de $vu" else vu, if (ton) Color(0xFF2A2A2A) else Gris, Modifier.weight(1f)) { inserer(t) }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun Touche(signe: String, nom: String, fond: Color, action: () -> Unit) = Box(
-    Modifier.size(44.dp).clip(RoundedCornerShape(14.u)).background(fond).clickable(role = Role.Button, onClick = action)
+private fun Touche(signe: String, nom: String, fond: Color, modifier: Modifier, action: () -> Unit) = Box(
+    modifier.height(42.dp).clip(RoundedCornerShape(14.u)).background(fond).clickable(role = Role.Button, onClick = action)
         .semantics { contentDescription = nom },
     contentAlignment = Alignment.Center,
 ) { Mot(signe, taille = 30) }

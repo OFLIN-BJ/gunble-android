@@ -51,7 +51,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +75,7 @@ enum class Page(val titre: String) {
 fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> Unit, profil: () -> Unit, rechercher: () -> Unit) {
     val court = page != Page.RECHERCHE
     val debut by animateDpAsState(if (court) 316.u else MARGE.u, tween(320), label = "barre")
-    val focus = LocalFocusManager.current
+    val clavier = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 16.u)) {
         Row(
             Modifier.fillMaxWidth().padding(start = MARGE.u, end = (MARGE_D - 2).u).height(66.u),
@@ -92,7 +92,7 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
         }
         Box(Modifier.padding(top = 20.u).fillMaxWidth().height(61.6.u.coerceAtLeast(40.dp))) {
             if (court) Dur(
-                page.titre, Modifier.align(Alignment.CenterStart).padding(start = MARGE.u).width(264.u), taille = 34, gras = true, lignes = 1,
+                page.titre, Modifier.align(Alignment.CenterStart).padding(start = MARGE.u).width(264.u).recentre(34), taille = 34, gras = true, lignes = 1,
             )
             Row(
                 Modifier.fillMaxSize().padding(start = debut, end = MARGE_D.u).clip(formeBarre()).background(Gris)
@@ -107,11 +107,11 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search,
                     ),
-                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                    keyboardActions = KeyboardActions(onSearch = { clavier?.hide() }),
                     decorationBox = { champ ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                             if (texte.isEmpty()) Dur(
-                                "Rechercher", taille = if (court) 24 else 28, couleur = Color.White.copy(alpha = 0.5f), lignes = 1,
+                                "Rechercher", Modifier.recentre(28), taille = if (court) 24 else 28, couleur = Color.White.copy(alpha = 0.5f), lignes = 1,
                                 espace = if (court) 0.02.em else 0.24.em,
                             )
                             champ()

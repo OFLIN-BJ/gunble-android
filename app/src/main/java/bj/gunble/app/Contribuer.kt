@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +22,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,32 +42,35 @@ private const val CONTACT = "julestodjinou1@gmail.com"
 
 /** Page qui défile sous l'ombre du bas. */
 @Composable
-private fun Defilante(contenu: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
+private fun Defilante(actions: (@Composable BoxScope.() -> Unit)? = null, contenu: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
             .padding(start = MARGE.u, end = MARGE_D.u, top = 32.u, bottom = 270.u),
         verticalArrangement = Arrangement.spacedBy(16.u), content = contenu,
     )
     OmbreHaute()
-    OmbreBasse()
+    OmbreBasse(if (actions != null) 290 else 235)
+    if (actions != null) actions()
 }
 
 // --- Vérifier ----------------------------------------------------------------------------------------
 
 @Composable
-fun Verifier(etat: Etat, dico: Dictionnaire) = Defilante {
+fun Verifier(etat: Etat, dico: Dictionnaire) {
     var noms by rememberSaveable { mutableStateOf(false) }
     var saut by rememberSaveable { mutableIntStateOf(0) }
     val file = remember(dico, noms, etat.tour) {
         dico.entrees.filter { it.nomPropre == noms && it.statut != "validated" && !etat.carnet.aRepondu("reponses", it.id) }
             .sortedWith(compareBy<Entree> { it.relue }.thenByDescending { it.frequence }.thenBy { it.mot })
     }
-    Choix(listOf("Mots", "Noms propres"), if (noms) 1 else 0) { noms = it == 1; saut = 0 }
+    val choix = @Composable { Choix(listOf("Mots", "Noms propres"), if (noms) 1 else 0) { noms = it == 1; saut = 0 } }
     if (file.isEmpty()) {
-        Dur("Tout est vérifié ici. Merci !")
-        return@Defilante
+        Defilante {
+            choix()
+            Dur("Tout est vérifié ici. Merci !")
+        }
+        return
     }
-    Dur("${nombre(file.size)} à vérifier", taille = 22, couleur = Doux)
     val e = file[saut % file.size]
     var mode by remember(e.id) { mutableStateOf("") }
     var sens by remember(e.id) { mutableStateOf("") }
@@ -73,23 +79,37 @@ fun Verifier(etat: Etat, dico: Dictionnaire) = Defilante {
     fun repondre(v: String) = etat.repondre(
         Reponse("reponses", e.id, e.mot, v, sens = sens.trim(), exemple = exemple.text.trim(), note = note.trim())
     )
-    Fiche(e)
-    if (mode.isEmpty()) Column(Modifier.padding(top = 10.u), verticalArrangement = Arrangement.spacedBy(9.u)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
-            Bouton("Juste", Modifier.weight(1f), Vert, formeGrille(true, false, true, false)) { repondre("juste") }
-            Bouton("Faux", Modifier.weight(1f), Orange, formeGrille(true, false, false, true)) { mode = "faux" }
+    // à droite du G, toujours sous le pouce
+    val actions: @Composable BoxScope.() -> Unit = {
+        Column(
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(start = 186.u, end = MARGE_D.u, bottom = 66.u),
+            verticalArrangement = Arrangement.spacedBy(9.u),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
+                Bouton("Juste", Modifier.weight(1f), Vert, formeGrille(true, false, true, false)) { repondre("juste") }
+                Bouton("Faux", Modifier.weight(1f), Orange, formeGrille(true, false, false, true)) { mode = "faux" }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
+                Bouton("Corriger", Modifier.weight(1f), Gris, formeGrille(false, true, true, false)) { sens = e.resume; mode = "corrige" }
+                Bouton("Passer", Modifier.weight(1f), Gris, formeGrille(false, true, false, true)) { saut = (saut + 1) % file.size }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
-            Bouton("Corriger", Modifier.weight(1f), Gris, formeGrille(false, true, true, false)) { sens = e.resume; mode = "corrige" }
-            Bouton("Passer", Modifier.weight(1f), Gris, formeGrille(false, true, false, true)) { saut = (saut + 1) % file.size }
-        }
-    } else {
-        ChampTexte(sens, { sens = it }, if (mode == "faux") "Le bon sens, si tu le connais" else "Le sens juste")
-        ChampGun(exemple, { exemple = it }, "Une phrase en gun (facultatif)", 2)
-        ChampTexte(note, { note = it }, "Ton, autre forme, région… (facultatif)")
-        Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
-            Bouton("Annuler", Modifier.weight(1f), Gris, formeGrille(true, true, true, false)) { mode = "" }
-            Bouton("Enregistrer", Modifier.weight(1f), forme = formeGrille(true, true, false, true)) { repondre(mode) }
+    }
+    // chaque mot repart du haut de la page
+    key(e.id) {
+        Defilante(if (mode.isEmpty()) actions else null) {
+            choix()
+            Dur("${nombre(file.size)} à vérifier", taille = 22, couleur = Doux)
+            Fiche(e)
+            if (mode.isNotEmpty()) {
+                ChampTexte(sens, { sens = it }, if (mode == "faux") "Le bon sens, si tu le connais" else "Le sens juste")
+                ChampGun(exemple, { exemple = it }, "Une phrase en gun (facultatif)", 2)
+                ChampTexte(note, { note = it }, "Ton, autre forme, région… (facultatif)")
+                Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
+                    Bouton("Annuler", Modifier.weight(1f), Gris, formeGrille(true, true, true, false)) { mode = "" }
+                    Bouton("Enregistrer", Modifier.weight(1f), forme = formeGrille(true, true, false, true)) { repondre(mode) }
+                }
+            }
         }
     }
 }
