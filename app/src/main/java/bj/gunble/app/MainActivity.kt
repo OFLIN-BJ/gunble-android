@@ -141,11 +141,12 @@ fun Ecran(etat: Etat = viewModel()) {
         Crossfade(vue, Modifier.weight(1f), animationSpec = tween(220), label = "page") { v ->
             if (dico != null) when (v) {
                 "accueil" -> Accueil(dico)
-                "resultats" -> Resultats(dico, texte, liste) { ouverte = it; aller(Page.DEFINITION) }
+                "resultats" -> Resultats(etat, dico, texte, liste, { ouverte = it; aller(Page.DEFINITION) }) { aller(Page.AJOUTER) }
                 Page.VERIFIER.name -> Verifier(etat, dico)
                 Page.QUESTIONS.name -> Questions(etat, dico)
                 Page.PROFIL.name -> Profil(etat)
                 Page.REGLAGES.name -> Reglages(etat, dico)
+                Page.AJOUTER.name -> Ajouter(etat, texte.trim()) { aller(Page.RECHERCHE) }
                 else -> {
                     val e = dico.entrees.find { "mot:${it.id}" == v }
                     if (e != null) Definition(e)

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -67,7 +68,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 
 enum class Page(val titre: String) {
-    RECHERCHE(""), DEFINITION(""), VERIFIER("Vérifier"), QUESTIONS("Questions"), PROFIL("Profil"), REGLAGES("Réglages")
+    RECHERCHE(""), DEFINITION(""), VERIFIER("Vérifier"), QUESTIONS("Questions"), PROFIL("Profil"), REGLAGES("Réglages"),
+    AJOUTER("Nouveau mot")
 }
 
 // --- En-tête : logo, profil, barre de recherche ----------------------------------------------------------------
@@ -76,11 +78,11 @@ enum class Page(val titre: String) {
 @Composable
 fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> Unit, profil: () -> Unit, retour: () -> Unit) {
     val court = page == Page.DEFINITION
-    val debut by animateDpAsState(if (court) 316.u else MARGE.u, tween(320), label = "barre")
+    val debut by animateDpAsState(if (court) 372.u else MARGE.u, tween(320), label = "barre")
     val clavier = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 16.u)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = MARGE.u, end = (MARGE_D - 2).u).height(66.u),
+            Modifier.fillMaxWidth().padding(start = MARGE.u, end = (MARGE - 2).u).height(66.u),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
@@ -92,8 +94,8 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
             Spacer(Modifier.weight(1f))
             IconeRonde(R.drawable.ic_profil, "Profil", 46.u, Modifier, true, profil)
         }
-        if (court || page == Page.RECHERCHE) Box(Modifier.padding(top = 20.u).fillMaxWidth().height(61.6.u.coerceAtLeast(40.dp))) {
-            val barre = Modifier.fillMaxSize().padding(start = debut, end = MARGE_D.u).clip(formeBarre()).background(Gris)
+        if (court || page == Page.RECHERCHE) Box(Modifier.padding(top = 20.u).fillMaxWidth().height(74.u.coerceAtLeast(44.dp))) {
+            val barre = Modifier.fillMaxSize().padding(start = debut, end = MARGE.u).clip(RoundedCornerShape(50)).background(Gris)
             if (court) Row(
                 barre.clickable(role = Role.Button, onClick = retour).padding(start = 24.u),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.u),
@@ -110,7 +112,7 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
                 BasicTextField(
                     texte, change,
                     Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Rechercher un mot en gun ou en français" },
-                    singleLine = true, textStyle = styleChamp(29), cursorBrush = SolidColor(Color.White),
+                    singleLine = true, textStyle = styleChamp(31), cursorBrush = SolidColor(Color.White),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search,
                     ),
@@ -169,11 +171,11 @@ private const val G_H = 1030.85f
 
 private class IconeMenu(val page: Page, val dessin: Int, val x: Float, val y: Float)
 
-// centres sur la maquette : x depuis le bord de l'écran, y depuis le milieu du G
+// centres d'après la maquette : x depuis le bord de l'écran, y depuis le milieu du G
 private val ICONES = listOf(
-    IconeMenu(Page.VERIFIER, R.drawable.ic_verifier, 123f, -66f),
-    IconeMenu(Page.QUESTIONS, R.drawable.ic_questions, 140.9f, 0f),
-    IconeMenu(Page.REGLAGES, R.drawable.ic_reglages, 135.8f, 67.5f),
+    IconeMenu(Page.VERIFIER, R.drawable.ic_verifier, 103f, -72f),
+    IconeMenu(Page.QUESTIONS, R.drawable.ic_questions, 122f, 0f),
+    IconeMenu(Page.REGLAGES, R.drawable.ic_reglages, 116f, 72f),
 )
 
 /** Fermé : gros, collé au bord, fondu dans le noir à gauche. Ouvert : plus petit, sans ombre, icônes en arc autour. */
@@ -186,12 +188,12 @@ fun Menu(page: Page, ouvert: Boolean, bascule: () -> Unit, va: (Page) -> Unit) {
         if (ouvert) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = bascule))
         val milieu = maxHeight - barre - 154.u
         // titre de la page, juste sous le G
-        Crossfade(page.titre, Modifier.offset(31.u, milieu + 110.u), label = "titre") {
+        Crossfade(page.titre, Modifier.offset(MARGE.u, milieu + 110.u), label = "titre") {
             if (it.isNotEmpty()) Dur(it, taille = 40, gras = true, interligne = 1.2.em, lignes = 1)
         }
         val l = lerp(92.u, 59.6.u, p)
         val h = l * (G_H / G_L)
-        val zone = 46.u.coerceAtLeast(44.dp)
+        val zone = 56.u.coerceAtLeast(44.dp)
         ICONES.forEachIndexed { i, e ->
             val q by animateFloatAsState(
                 if (ouvert) 1f else 0f,
@@ -199,10 +201,10 @@ fun Menu(page: Page, ouvert: Boolean, bascule: () -> Unit, va: (Page) -> Unit) {
                 label = "icone",
             )
             if (q > 0.01f) {
-                val x = lerp(60.u, e.x.u, q)
+                val x = lerp(46.u, e.x.u, q)
                 val y = milieu + (e.y * q).u
                 IconeRonde(
-                    e.dessin, e.page.titre, 46.u,
+                    e.dessin, e.page.titre, 56.u,
                     Modifier.offset(x - zone / 2, y - zone / 2).graphicsLayer {
                         alpha = q.coerceIn(0f, 1f)
                         scaleX = 0.4f + 0.6f * q

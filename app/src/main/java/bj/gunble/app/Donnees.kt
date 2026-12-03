@@ -64,7 +64,7 @@ class Depot(private val ctx: Context) {
 }
 
 data class Reponse(
-    val bloc: String,              // reponses | collecte | explications
+    val bloc: String,              // reponses | collecte | explications | ajouts
     val cle: String,               // id d'entrée, mot français ou mot gun
     val mot: String,
     val verdict: String,           // juste | faux | corrige | propose | sais_pas | pas_gun
@@ -123,12 +123,13 @@ class Carnet(ctx: Context) {
 
     /** Format lu par GunbleAvis : python scripts/avis.py --app FICHIER */
     fun export(): String {
-        val blocs = mapOf("reponses" to JSONArray(), "collecte" to JSONArray(), "explications" to JSONArray())
+        val blocs = mapOf("reponses" to JSONArray(), "collecte" to JSONArray(), "explications" to JSONArray(), "ajouts" to JSONArray())
         for (r in reponses.values) {
             val o = JSONObject().put("verdict", r.verdict).put("date", r.date)
             when (r.bloc) {
                 "reponses" -> o.put("entree", r.cle).put("mot", r.mot)
                 "collecte" -> o.put("fr", r.cle)
+                "ajouts" -> o.put("cle", r.cle).put("mot", r.mot)
                 else -> o.put("mot", r.cle)
             }
             if (r.sens.isNotBlank()) o.put("sens", r.sens)

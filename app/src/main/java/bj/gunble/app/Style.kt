@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,8 +65,7 @@ val Number.u: Dp
 val Number.t: TextUnit
     @Composable @ReadOnlyComposable get() = (LocalU.current.value * toFloat()).sp
 
-const val MARGE = 44      // bord gauche du logo, de la recherche et des cartes
-const val MARGE_D = 47
+const val MARGE = 15      // bords gauche et droit, du logo au contenu des pages
 
 // --- Couleurs -------------------------------------------------------------------------------------------
 
@@ -133,29 +133,30 @@ fun formeItem(premier: Boolean, dernier: Boolean) = RoundedCornerShape(
     bottomStart = if (dernier) 0.dp else 14.u,
 )
 
-/** Bloc de boutons sur plusieurs colonnes : mêmes angles que la liste, vus sur l'ensemble. */
+/**
+ * Champs, boutons, lignes de chiffres : un bord est très arrondi s'il est à l'extérieur du bloc, droit s'il touche un voisin.
+ * Seul, un composant est arrondi partout.
+ */
 @Composable
 @ReadOnlyComposable
-fun formeGrille(haut: Boolean, bas: Boolean, gauche: Boolean, droite: Boolean) = RoundedCornerShape(
-    topStart = if (haut && gauche) 0.dp else 14.u,
-    topEnd = if (haut && droite) 44.u else 14.u,
-    bottomEnd = if (bas && droite) 44.u else 14.u,
-    bottomStart = if (bas && gauche) 0.dp else 14.u,
+fun formeBloc(haut: Boolean = true, bas: Boolean = true, gauche: Boolean = true, droite: Boolean = true) = RoundedCornerShape(
+    topStart = if (haut && gauche) 36.u else 0.dp,
+    topEnd = if (haut && droite) 36.u else 0.dp,
+    bottomEnd = if (bas && droite) 36.u else 0.dp,
+    bottomStart = if (bas && gauche) 36.u else 0.dp,
 )
 
-/** La barre de recherche : gauche droite, bout droit en demi-cercle. */
-@Composable
-@ReadOnlyComposable
-fun formeBarre() = RoundedCornerShape(topStart = 0.dp, topEnd = 30.8.u, bottomEnd = 30.8.u, bottomStart = 0.dp)
+/** Écart entre les morceaux d'un même bloc. */
+const val JOINT = 8
 
 // --- Composants -------------------------------------------------------------------------------------------
 
 @Composable
 fun Bouton(
-    texte: String, modifier: Modifier = Modifier, fond: Color = Color.White, forme: Shape = formeBarre(), actif: Boolean = true,
+    texte: String, modifier: Modifier = Modifier, fond: Color = Color.White, forme: Shape = formeBloc(), actif: Boolean = true,
     action: () -> Unit,
 ) {
-    val c by animateColorAsState(if (actif) fond else Gris, label = "bouton")
+    val c by animateColorAsState(if (actif) fond else if (fond == Vert || fond == Orange) lerp(Color.Black, fond, 0.4f) else Gris, label = "bouton")
     val encre = if (!actif) Color.White.copy(alpha = 0.35f) else if (fond == Color.White || fond == GrisClair) Color.Black else Color.White
     Box(
         modifier.clip(forme).background(c).clickable(enabled = actif, role = Role.Button, onClick = action)
@@ -167,11 +168,11 @@ fun Bouton(
 /** Choix entre deux ou trois vues. */
 @Composable
 fun Choix(noms: List<String>, choisi: Int, change: (Int) -> Unit) =
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.u)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
         noms.forEachIndexed { i, nom ->
             Bouton(
                 nom, Modifier.weight(1f), fond = if (i == choisi) GrisClair else Gris,
-                forme = formeGrille(true, true, i == 0, i == noms.lastIndex),
+                forme = formeBloc(gauche = i == 0, droite = i == noms.lastIndex),
             ) { change(i) }
         }
     }
@@ -200,8 +201,8 @@ fun Croix(nom: String, modifier: Modifier = Modifier, action: () -> Unit) = Box(
 fun styleChamp(taille: Number = 28) = TextStyle(color = Color.White, fontFamily = Noto, fontSize = taille.t, lineHeight = 1.3.em)
 
 @Composable
-private fun CadreChamp(champ: @Composable () -> Unit) = Box(
-    Modifier.fillMaxWidth().clip(formeItem(true, false)).background(Gris).heightIn(min = 52.dp).padding(horizontal = 24.u, vertical = 14.u),
+private fun CadreChamp(forme: Shape = formeBloc(), champ: @Composable () -> Unit) = Box(
+    Modifier.fillMaxWidth().clip(forme).background(Gris).heightIn(min = 52.dp).padding(horizontal = 24.u, vertical = 14.u),
     contentAlignment = Alignment.CenterStart,
 ) { champ() }
 
@@ -210,9 +211,22 @@ fun ChampTexte(valeur: String, change: (String) -> Unit, titre: String) = Column
     Dur(titre, taille = 22, couleur = Doux)
     BasicTextField(
         valeur, change, Modifier.fillMaxWidth().semantics { contentDescription = titre }, textStyle = styleChamp(),
-        cursorBrush = SolidColor(Color.White), decorationBox = { CadreChamp(it) },
+        cursorBrush = SolidColor(Color.White), decorationBox = { CadreChamp(champ = it) },
     )
 }
+
+/** Petit champ de recherche dans une page. */
+@Composable
+fun ChampFiltre(valeur: String, change: (String) -> Unit, titre: String) = BasicTextField(
+    valeur, change, Modifier.fillMaxWidth().semantics { contentDescription = titre }, textStyle = styleChamp(26), singleLine = true,
+    cursorBrush = SolidColor(Color.White),
+    decorationBox = { champ ->
+        CadreChamp {
+            if (valeur.isEmpty()) Dur(titre, Modifier.recentre(24), taille = 24, couleur = Pale, lignes = 1)
+            champ()
+        }
+    },
+)
 
 private val LETTRES = listOf("ɛ", "ɔ", "ɖ", "ẹ", "ọ", "ŋ")
 private val TONS = listOf("á" to "́", "à" to "̀", "â" to "̂", "ã" to "̃")
@@ -225,17 +239,19 @@ fun ChampGun(valeur: TextFieldValue, change: (TextFieldValue) -> Unit, titre: St
         val debut = Normalizer.normalize(avant + t, Normalizer.Form.NFC)
         change(TextFieldValue(debut + apres, TextRange(debut.length)))
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.u)) {
+    Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
         Dur(titre, taille = 22, couleur = Doux)
         BasicTextField(
             valeur, change, Modifier.fillMaxWidth().semantics { contentDescription = titre }, textStyle = styleChamp(30),
-            cursorBrush = SolidColor(Color.White), singleLine = lignes == 1, minLines = lignes, decorationBox = { CadreChamp(it) },
+            cursorBrush = SolidColor(Color.White), singleLine = lignes == 1, minLines = lignes, decorationBox = { CadreChamp(formeBloc(bas = false), it) },
         )
-        (LETTRES.map { it to it } + TONS).chunked(5).forEach { rang ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.u)) {
-                rang.forEach { (vu, t) ->
+        val rangs = (LETTRES.map { it to it } + TONS).chunked(5)
+        rangs.forEachIndexed { i, rang ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
+                rang.forEachIndexed { j, (vu, t) ->
                     val ton = vu != t
-                    Touche(vu, if (ton) "ton de $vu" else vu, if (ton) Color(0xFF2A2A2A) else Gris, Modifier.weight(1f)) { inserer(t) }
+                    val forme = formeBloc(haut = false, bas = i == rangs.lastIndex, gauche = j == 0, droite = j == rang.lastIndex)
+                    Touche(vu, if (ton) "ton de $vu" else vu, if (ton) Color(0xFF2A2A2A) else Gris, forme, Modifier.weight(1f)) { inserer(t) }
                 }
             }
         }
@@ -243,8 +259,8 @@ fun ChampGun(valeur: TextFieldValue, change: (TextFieldValue) -> Unit, titre: St
 }
 
 @Composable
-private fun Touche(signe: String, nom: String, fond: Color, modifier: Modifier, action: () -> Unit) = Box(
-    modifier.height(42.dp).clip(RoundedCornerShape(14.u)).background(fond).clickable(role = Role.Button, onClick = action)
+private fun Touche(signe: String, nom: String, fond: Color, forme: Shape, modifier: Modifier, action: () -> Unit) = Box(
+    modifier.height(42.dp).clip(forme).background(fond).clickable(role = Role.Button, onClick = action)
         .semantics { contentDescription = nom },
     contentAlignment = Alignment.Center,
 ) { Mot(signe, taille = 30) }

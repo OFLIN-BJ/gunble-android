@@ -68,7 +68,7 @@ fun Globe() = BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
 
 @Composable
 fun Accueil(dico: Dictionnaire) = Box(Modifier.fillMaxSize().navigationBarsPadding()) {
-    Column(Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = 54.u, bottom = 232.u), horizontalAlignment = Alignment.End) {
+    Column(Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = (MARGE + 8).u, bottom = 232.u), horizontalAlignment = Alignment.End) {
         Dur("LE GUN, MOT À MOT", taille = 39.6, gras = true, couleur = Color.White.copy(alpha = 0.9f), alignement = TextAlign.End)
         Dur(
             "${nombre(dico.entrees.size)} mots, sans réseau.\nEn gun ou en français,\nmême sans les tons.",
@@ -81,33 +81,47 @@ fun Accueil(dico: Dictionnaire) = Box(Modifier.fillMaxSize().navigationBarsPaddi
 // --- Résultats -----------------------------------------------------------------------------------------------------
 
 @Composable
-fun Resultats(dico: Dictionnaire, texte: String, liste: LazyListState, ouvrir: (String) -> Unit) {
+fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListState, ouvrir: (String) -> Unit, proposer: () -> Unit) {
     val mots = remember(texte, dico) { Recherche.chercher(dico.entrees, texte) }
     val expressions = remember(texte, dico) {
         val g = Recherche.cleGun(texte)
         val f = Recherche.cleFr(texte)
         if (f.length < 3) emptyList() else dico.expressions.filter { g in Recherche.cleGun(it.gun) || f in Recherche.cleFr(it.fr) }
     }
-    val total = mots.size + expressions.size
+    // mots déjà proposés sur ce téléphone, pas encore dans le dictionnaire
+    val ajouts = remember(texte, etat.tour) {
+        val g = Recherche.cleGun(texte)
+        val f = Recherche.cleFr(texte)
+        etat.carnet.reponses.values.filter { it.bloc == "ajouts" && (g in Recherche.cleGun(it.gun) || f in Recherche.cleFr(it.sens)) }
+    }
+    val total = mots.size + expressions.size + ajouts.size
     val touches = LocalSoftwareKeyboardController.current
     LaunchedEffect(liste.isScrollInProgress) { if (liste.isScrollInProgress) touches?.hide() }
     val clavier = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(), liste,
-            contentPadding = PaddingValues(start = MARGE.u, end = MARGE_D.u, top = 32.u, bottom = maxOf(250.u, clavier + 20.u)),
+            contentPadding = PaddingValues(start = MARGE.u, end = MARGE.u, top = 28.u, bottom = maxOf(250.u, clavier + 20.u)),
             verticalArrangement = Arrangement.spacedBy(9.4.u),
         ) {
             if (total == 0) item {
-                Dur("Aucun résultat pour « ${texte.trim()} ».", taille = 26, couleur = Doux)
+                Dur("« ${texte.trim()} » n'est pas encore dans le dictionnaire.", Modifier.padding(bottom = 14.u), taille = 26, couleur = Doux)
+            }
+            itemsIndexed(ajouts, key = { _, r -> "ajout:" + r.cle }) { i, r ->
+                Carte(i == 0, i == total - 1, r.gun, r.sens, "en attente" to Color(0xFF7A7A7A), Modifier)
             }
             itemsIndexed(mots, key = { _, e -> e.id }) { i, e ->
-                Carte(i == 0, i == total - 1, e.mot, e.resume, e, Modifier.clickable { ouvrir(e.id) })
+                val n = ajouts.size + i
+                Carte(n == 0, n == total - 1, e.mot, e.resume, etiquette(e), Modifier.clickable { ouvrir(e.id) })
             }
             itemsIndexed(expressions, key = { _, x -> x.id }) { i, x ->
-                Carte(
-                    mots.size + i == 0, mots.size + i == total - 1, x.gun, x.fr, null, Modifier,
-                    x.motAMot.joinToString("  ") { (m, g) -> "$m « $g »" },
+                val n = ajouts.size + mots.size + i
+                Carte(n == 0, n == total - 1, x.gun, x.fr, null, Modifier, x.motAMot.joinToString("  ") { (m, g) -> "$m « $g »" })
+            }
+            item {
+                Bouton(
+                    if (total == 0) "Ajouter ce mot" else "Proposer un autre mot",
+                    Modifier.padding(top = 18.u).fillMaxWidth(), Vert, action = proposer,
                 )
             }
         }
@@ -123,20 +137,20 @@ fun etiquette(e: Entree) = when {
 }
 
 @Composable
-private fun Carte(premier: Boolean, dernier: Boolean, titre: String, texte: String, e: Entree?, modifier: Modifier, note: String = "") = Box(
+private fun Carte(premier: Boolean, dernier: Boolean, titre: String, texte: String, marque: Pair<String, Color>?, modifier: Modifier, note: String = "") = Box(
     Modifier.fillMaxWidth().clip(formeItem(premier, dernier)).background(Gris).then(modifier).heightIn(min = 103.7.u),
 ) {
     Column(
         Modifier.align(Alignment.CenterStart).padding(start = 22.u, end = if (dernier) 50.u else 22.u, top = 8.u, bottom = 12.u),
     ) {
         Mot(
-            titre, Modifier.padding(end = if (e != null) 120.u else 0.dp), taille = if (e == null || titre.length > 14) 32 else 44,
+            titre, Modifier.padding(end = if (marque != null) 120.u else 0.dp), taille = if (marque == null || titre.length > 14) 32 else 44,
             gras = true, lignes = 3,
         )
         Mot(texte, taille = 23, couleur = Doux, lignes = 2)
         if (note.isNotEmpty()) Mot(note, Modifier.padding(top = 4.u), taille = 19, couleur = Pale)
     }
-    if (e != null) etiquette(e).let { (nom, couleur) ->
+    if (marque != null) marque.let { (nom, couleur) ->
         Etiquette(nom, couleur, Modifier.align(Alignment.TopEnd), RoundedCornerShape(bottomStart = 13.u))
     }
 }
@@ -146,7 +160,7 @@ private fun Carte(premier: Boolean, dernier: Boolean, titre: String, texte: Stri
 @Composable
 fun Definition(e: Entree) = Box(Modifier.fillMaxSize()) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 66.u, end = MARGE_D.u, top = 32.u, bottom = 260.u),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = (MARGE + 12).u, end = MARGE.u, top = 28.u, bottom = 260.u),
         verticalArrangement = Arrangement.spacedBy(10.u),
     ) { Fiche(e) }
     OmbreHaute()
@@ -157,7 +171,7 @@ fun Definition(e: Entree) = Box(Modifier.fillMaxSize()) {
 fun Fiche(e: Entree) {
     Mot(e.mot, taille = if (e.mot.length > 12) 52 else 71, gras = true, couleur = Color.White.copy(alpha = 0.81f))
     etiquette(e).let { (nom, couleur) ->
-        Etiquette(nom, couleur, forme = RoundedCornerShape(topStart = 0.dp, topEnd = 18.u, bottomEnd = 18.u, bottomStart = 0.dp))
+        Etiquette(nom, couleur, forme = RoundedCornerShape(50))
     }
     // trois tailles qui montent, comme sur la maquette : nature du mot, prononciation, sens
     Dur(

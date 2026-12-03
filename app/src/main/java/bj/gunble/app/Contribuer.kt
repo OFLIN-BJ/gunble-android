@@ -45,7 +45,7 @@ private const val CONTACT = "julestodjinou1@gmail.com"
 private fun Defilante(actions: (@Composable BoxScope.() -> Unit)? = null, contenu: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
-            .padding(start = MARGE.u, end = MARGE_D.u, top = 32.u, bottom = 270.u),
+            .padding(start = MARGE.u, end = MARGE.u, top = 28.u, bottom = 270.u),
         verticalArrangement = Arrangement.spacedBy(16.u), content = contenu,
     )
     OmbreHaute()
@@ -82,16 +82,16 @@ fun Verifier(etat: Etat, dico: Dictionnaire) {
     // à droite du G, toujours sous le pouce
     val actions: @Composable BoxScope.() -> Unit = {
         Column(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(start = 186.u, end = MARGE_D.u, bottom = 66.u),
-            verticalArrangement = Arrangement.spacedBy(9.u),
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(start = 164.u, end = MARGE.u, bottom = 66.u),
+            verticalArrangement = Arrangement.spacedBy(JOINT.u),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
-                Bouton("Juste", Modifier.weight(1f), Vert, formeGrille(true, false, true, false)) { repondre("juste") }
-                Bouton("Faux", Modifier.weight(1f), Orange, formeGrille(true, false, false, true)) { mode = "faux" }
+            Row(horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
+                Bouton("Juste", Modifier.weight(1f), Vert, formeBloc(true, false, true, false)) { repondre("juste") }
+                Bouton("Faux", Modifier.weight(1f), Orange, formeBloc(true, false, false, true)) { mode = "faux" }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
-                Bouton("Corriger", Modifier.weight(1f), Gris, formeGrille(false, true, true, false)) { sens = e.resume; mode = "corrige" }
-                Bouton("Passer", Modifier.weight(1f), Gris, formeGrille(false, true, false, true)) { saut = (saut + 1) % file.size }
+            Row(horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
+                Bouton("Corriger", Modifier.weight(1f), Gris, formeBloc(false, true, true, false)) { sens = e.resume; mode = "corrige" }
+                Bouton("Passer", Modifier.weight(1f), Gris, formeBloc(false, true, false, true)) { saut = (saut + 1) % file.size }
             }
         }
     }
@@ -105,9 +105,9 @@ fun Verifier(etat: Etat, dico: Dictionnaire) {
                 ChampTexte(sens, { sens = it }, if (mode == "faux") "Le bon sens, si tu le connais" else "Le sens juste")
                 ChampGun(exemple, { exemple = it }, "Une phrase en gun (facultatif)", 2)
                 ChampTexte(note, { note = it }, "Ton, autre forme, région… (facultatif)")
-                Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
-                    Bouton("Annuler", Modifier.weight(1f), Gris, formeGrille(true, true, true, false)) { mode = "" }
-                    Bouton("Enregistrer", Modifier.weight(1f), forme = formeGrille(true, true, false, true)) { repondre(mode) }
+                Row(horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
+                    Bouton("Annuler", Modifier.weight(1f), Gris, formeBloc(true, true, true, false)) { mode = "" }
+                    Bouton("Enregistrer", Modifier.weight(1f), Vert, formeBloc(true, true, false, true)) { repondre(mode) }
                 }
             }
         }
@@ -138,12 +138,14 @@ fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
         ChampTexte(sens, { sens = it }, "Son sens en français")
         ChampTexte(note, { note = it }, "Remarque (facultatif)")
         fun repondre(v: String) = etat.repondre(Reponse("explications", w.mot, w.mot, v, sens = sens.trim(), note = note.trim()))
-        Bouton("Enregistrer", Modifier.fillMaxWidth(), actif = sens.isNotBlank()) { repondre("propose") }
-        Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
-            Bouton("Je ne sais pas", Modifier.weight(1f), Gris, formeGrille(true, false, true, false)) { repondre("sais_pas") }
-            Bouton("Pas du gun", Modifier.weight(1f), Gris, formeGrille(true, false, false, true)) { repondre("pas_gun") }
+        Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
+            Bouton("Enregistrer", Modifier.fillMaxWidth(), Vert, formeBloc(bas = false), actif = sens.isNotBlank()) { repondre("propose") }
+            Row(horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
+                Bouton("Je ne sais pas", Modifier.weight(1f), GrisClair, formeBloc(false, false)) { repondre("sais_pas") }
+                Bouton("Pas du gun", Modifier.weight(1f), Orange, formeBloc(false, false)) { repondre("pas_gun") }
+            }
+            Bouton("Passer", Modifier.fillMaxWidth(), Gris, formeBloc(haut = false)) { saut = (saut + 1) % file.size }
         }
-        Bouton("Passer", Modifier.fillMaxWidth(), Gris, formeGrille(false, true, true, true)) { saut = (saut + 1) % file.size }
     } else {
         val file = remember(dico, etat.tour) { dico.aCollecter.filter { !etat.carnet.aRepondu("collecte", it.fr) } }
         if (file.isEmpty()) {
@@ -158,10 +160,12 @@ fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
         ChampGun(gun, { gun = it }, "Le mot en gun")
         ChampGun(exemple, { exemple = it }, "Une phrase (facultatif)", 2)
         fun repondre(v: String) = etat.repondre(Reponse("collecte", w.fr, w.fr, v, gun = gun.text.trim(), exemple = exemple.text.trim()))
-        Bouton("Enregistrer", Modifier.fillMaxWidth(), actif = gun.text.isNotBlank()) { repondre("propose") }
-        Row(horizontalArrangement = Arrangement.spacedBy(9.u)) {
-            Bouton("Je ne sais pas", Modifier.weight(1f), Gris, formeGrille(true, true, true, false)) { repondre("sais_pas") }
-            Bouton("Passer", Modifier.weight(1f), Gris, formeGrille(true, true, false, true)) { saut = (saut + 1) % file.size }
+        Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
+            Bouton("Enregistrer", Modifier.fillMaxWidth(), Vert, formeBloc(bas = false), actif = gun.text.isNotBlank()) { repondre("propose") }
+            Row(horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
+                Bouton("Je ne sais pas", Modifier.weight(1f), GrisClair, formeBloc(haut = false, droite = false)) { repondre("sais_pas") }
+                Bouton("Passer", Modifier.weight(1f), Gris, formeBloc(haut = false, gauche = false)) { saut = (saut + 1) % file.size }
+            }
         }
     }
 }
@@ -182,6 +186,11 @@ fun Profil(etat: Etat) = Defilante {
         c.accord = accord
         etat.sauver()
     }
+    val justes = reponses.count { it.verdict == "juste" }
+    val corriges = reponses.count { it.verdict == "corrige" || it.verdict == "faux" }
+    val proposes = reponses.count { it.verdict == "propose" }
+    val attente = reponses.count { it.date > c.dernierEnvoi }
+    Chiffres(listOf(listOf(justes to "confirmés", corriges to "corrigés"), listOf(proposes to "proposés", attente to "à envoyer")))
     ChampTexte(nom, { nom = it; noter() }, "Nom ou pseudonyme")
     ChampTexte(region, { region = it; noter() }, "Région (Porto-Novo, Adjarra, Badagry…)")
     Row(Modifier.clickable { accord = !accord; noter() }, verticalAlignment = Alignment.CenterVertically) {
@@ -196,7 +205,7 @@ fun Profil(etat: Etat) = Defilante {
         1 -> "Envoyer ma réponse"
         else -> "Envoyer mes ${nombre(reponses.size)} réponses"
     }
-    Bouton(libelle, Modifier.fillMaxWidth(), actif = reponses.isNotEmpty() && nom.isNotBlank() && accord) {
+    Bouton(libelle, Modifier.fillMaxWidth(), Vert, actif = reponses.isNotEmpty() && nom.isNotBlank() && accord) {
         val f = File(File(ctx.cacheDir, "envoi").apply { mkdirs() }, "gunble-contributions.txt")
         f.writeText(c.export())
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fichiers", f)
@@ -218,28 +227,94 @@ fun Profil(etat: Etat) = Defilante {
         taille = 21, couleur = Doux,
     )
     if (reponses.isNotEmpty()) {
-        Dur("Mes réponses", Modifier.padding(top = 14.u), taille = 30, gras = true)
-        var combien by rememberSaveable { mutableIntStateOf(30) }
-        val vues = reponses.take(combien)
-        Column(verticalArrangement = Arrangement.spacedBy(9.u)) {
+        var filtre by rememberSaveable { mutableStateOf("") }
+        val trouvees = remember(filtre, reponses) {
+            val g = Recherche.cleGun(filtre)
+            val f = Recherche.cleFr(filtre)
+            if (filtre.isBlank()) reponses
+            else reponses.filter { g in Recherche.cleGun(it.mot + " " + it.gun) || f in Recherche.cleFr(it.mot + " " + it.sens + " " + it.note) }
+        }
+        val vues = trouvees.take(5)
+        Dur("Mes dernières réponses", Modifier.padding(top = 14.u), taille = 30, gras = true)
+        if (reponses.size > 5) ChampFiltre(filtre, { filtre = it }, "Retrouver une réponse")
+        Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
             vues.forEachIndexed { i, r ->
                 Row(
-                    Modifier.fillMaxWidth().clip(formeItem(i == 0, i == vues.lastIndex)).background(Gris).heightIn(min = 84.u)
-                        .padding(start = 22.u, end = 18.u, top = 10.u, bottom = 10.u),
+                    Modifier.fillMaxWidth().clip(formeBloc(i == 0, i == vues.lastIndex)).background(Gris).heightIn(min = 84.u)
+                        .padding(start = 22.u, end = 14.u, top = 10.u, bottom = 10.u),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Mot(r.mot, taille = 30, gras = true)
+                        Mot(r.mot, taille = 28, gras = true, lignes = 1)
                         Mot(
                             listOf(r.verdict.replace('_', ' '), r.gun, r.sens, r.exemple, r.note).filter { it.isNotBlank() }.joinToString(" · "),
-                            taille = 21, couleur = Doux,
+                            taille = 21, couleur = Doux, lignes = 2,
                         )
                     }
                     Croix("Annuler cette réponse") { etat.annuler(r) }
                 }
             }
         }
-        if (reponses.size > combien) Bouton("Voir la suite", Modifier.fillMaxWidth(), Gris) { combien += 50 }
+        val reste = trouvees.size - vues.size
+        if (trouvees.isEmpty()) Dur("Aucune réponse pour « ${filtre.trim()} ».", taille = 22, couleur = Doux)
+        else if (reste > 0) Dur("et ${nombre(reste)} autres", taille = 22, couleur = Doux)
+    }
+}
+
+/** Petit tableau de chiffres, en un seul bloc. */
+@Composable
+private fun Chiffres(rangs: List<List<Pair<Int, String>>>) = Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
+    rangs.forEachIndexed { i, rang ->
+        Row(horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
+            rang.forEachIndexed { j, (n, nom) ->
+                Row(
+                    Modifier.weight(1f).clip(formeBloc(i == 0, i == rangs.lastIndex, j == 0, j == rang.lastIndex)).background(Gris)
+                        .heightIn(min = 84.u).padding(horizontal = 26.u),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u),
+                ) {
+                    Dur(nombre(n), Modifier.recentre(36), taille = 36, gras = true)
+                    Dur(nom, Modifier.recentre(23), taille = 23, couleur = Doux, lignes = 1)
+                }
+            }
+        }
+    }
+}
+
+// --- Nouveau mot : le mot cherché n'existe pas, ou pas comme il faut ------------------------------------------------
+
+@Composable
+fun Ajouter(etat: Etat, depart: String, fini: () -> Unit) = Defilante {
+    var enGun by rememberSaveable { mutableStateOf(true) }
+    var gun by remember { mutableStateOf(TextFieldValue(depart)) }
+    var sens by rememberSaveable { mutableStateOf("") }
+    var exemple by remember { mutableStateOf(TextFieldValue("")) }
+    var note by rememberSaveable { mutableStateOf("") }
+    Dur("« $depart » est un mot…", taille = 24, couleur = Doux)
+    Choix(listOf("gun", "français"), if (enGun) 0 else 1) {
+        val versGun = it == 0
+        if (versGun != enGun) {
+            val (g, f) = gun.text to sens
+            gun = TextFieldValue(f)
+            sens = g
+            enGun = versGun
+        }
+    }
+    ChampGun(gun, { gun = it }, "Le mot en gun")
+    ChampTexte(sens, { sens = it }, "Son sens en français")
+    ChampGun(exemple, { exemple = it }, "Une phrase en gun (facultatif)", 2)
+    ChampTexte(note, { note = it }, "Remarque, région… (facultatif)")
+    Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
+        Bouton("Proposer ce mot", Modifier.fillMaxWidth(), Vert, formeBloc(bas = false), actif = gun.text.isNotBlank() && sens.isNotBlank()) {
+            val g = gun.text.trim()
+            etat.repondre(
+                Reponse(
+                    "ajouts", Recherche.cleGun(g) + "=" + Recherche.cleFr(sens), g, "propose",
+                    sens = sens.trim(), gun = g, exemple = exemple.text.trim(), note = note.trim(),
+                )
+            )
+            fini()
+        }
+        Bouton("Annuler", Modifier.fillMaxWidth(), Gris, formeBloc(haut = false), action = fini)
     }
 }
 
@@ -252,10 +327,10 @@ fun Reglages(etat: Etat, dico: Dictionnaire) = Defilante {
         nombre(dico.entrees.count { it.relue }) to "relus par des locuteurs",
         nombre(dico.expressions.size) to "expressions",
     )
-    Column(verticalArrangement = Arrangement.spacedBy(9.u)) {
+    Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
         lignes.forEachIndexed { i, (n, nom) ->
             Row(
-                Modifier.fillMaxWidth().clip(formeItem(i == 0, i == lignes.lastIndex)).background(Gris).heightIn(min = 84.u)
+                Modifier.fillMaxWidth().clip(formeBloc(i == 0, i == lignes.lastIndex)).background(Gris).heightIn(min = 84.u)
                     .padding(horizontal = 22.u),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.u),
             ) {
@@ -269,7 +344,8 @@ fun Reglages(etat: Etat, dico: Dictionnaire) = Defilante {
     if (etat.message.isNotEmpty()) Dur(etat.message, taille = 24)
     Dur("À propos", Modifier.padding(top = 14.u), taille = 30, gras = true)
     Dur(
-        "Gunble ${BuildConfig.VERSION_NAME}, projet de Jules TODJINOU.\n\n" +
+        "Gunble ${BuildConfig.VERSION_NAME}, projet porté par Jules TODJINOU, sous OFLIN " +
+            "(Organisation du Fonds Linguistique et de l'Identité Nationale).\n\n" +
             "Données CC BY-SA 4.0 : Gunble et ses contributeurs, ECC-Cantiques, Wiktionnaire, Wikipédia en gun.\n\n" +
             "Polices : TeX Gyre Adventor (licence GUST) et Noto Sans (licence OFL).",
         taille = 22, couleur = Doux,
