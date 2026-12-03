@@ -1,0 +1,193 @@
+package bj.gunble.app
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+
+/** 1777 -> « 1 777 » (espace insécable). */
+fun nombre(n: Int) = n.toString().reversed().chunked(3).joinToString(" ").reversed()
+
+// --- Accueil : rien n'est encore écrit dans la recherche ----------------------------------------------------------
+
+/** Le globe, derrière tout l'écran d'accueil ; sa place suit la hauteur du téléphone. */
+@Composable
+fun Globe() = BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+    val u = LocalU.current
+    val haut = maxHeight * 0.2437f
+    // un peu plus large que l'écran : le bord coupé du dessin reste dehors. Le décalage compense requiredSize, qui centre.
+    val l = u * 606f
+    val h = l * (803.42f / 599.33f)
+    Box(Modifier.fillMaxWidth().offset(y = haut).height(h)) {
+        Image(
+            painterResource(R.drawable.globe), null, Modifier.align(Alignment.Center).requiredSize(l, h),
+            contentScale = ContentScale.FillBounds,
+        )
+        Box(
+            Modifier.padding(top = u * 285f).fillMaxSize()
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.74f to Color.Black, 1f to Color.Black)),
+        )
+    }
+}
+
+@Composable
+fun Accueil(dico: Dictionnaire) = Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+    Column(Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = 54.u, bottom = 232.u), horizontalAlignment = Alignment.End) {
+        Dur("LE GUN, MOT À MOT", taille = 39.6, gras = true, couleur = Color.White.copy(alpha = 0.9f), alignement = TextAlign.End)
+        Dur(
+            "${nombre(dico.entrees.size)} mots, sans réseau.\nEn gun ou en français,\nmême sans les tons.",
+            Modifier.padding(top = 14.u), taille = 27, couleur = Color(0xFFCCCCCC).copy(alpha = 0.81f), alignement = TextAlign.End,
+            interligne = 1.2.em,
+        )
+    }
+}
+
+// --- Résultats -----------------------------------------------------------------------------------------------------
+
+@Composable
+fun Resultats(dico: Dictionnaire, texte: String, liste: LazyListState, ouvrir: (String) -> Unit) {
+    val mots = remember(texte, dico) { Recherche.chercher(dico.entrees, texte) }
+    val expressions = remember(texte, dico) {
+        val g = Recherche.cleGun(texte)
+        val f = Recherche.cleFr(texte)
+        if (f.length < 3) emptyList() else dico.expressions.filter { g in Recherche.cleGun(it.gun) || f in Recherche.cleFr(it.fr) }
+    }
+    val total = mots.size + expressions.size
+    val focus = LocalFocusManager.current
+    LaunchedEffect(liste.isScrollInProgress) { if (liste.isScrollInProgress) focus.clearFocus() }
+    val clavier = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(), liste,
+            contentPadding = PaddingValues(start = MARGE.u, end = MARGE_D.u, top = 32.u, bottom = maxOf(250.u, clavier + 20.u)),
+            verticalArrangement = Arrangement.spacedBy(9.4.u),
+        ) {
+            if (total == 0) item {
+                Dur("Aucun résultat pour « ${texte.trim()} ».", taille = 26, couleur = Doux)
+            }
+            itemsIndexed(mots, key = { _, e -> e.id }) { i, e ->
+                Carte(i == 0, i == total - 1, e.mot, e.resume, e, Modifier.clickable { ouvrir(e.id) })
+            }
+            itemsIndexed(expressions, key = { _, x -> x.id }) { i, x ->
+                Carte(
+                    mots.size + i == 0, mots.size + i == total - 1, x.gun, x.fr, null, Modifier,
+                    x.motAMot.joinToString("  ") { (m, g) -> "$m « $g »" },
+                )
+            }
+        }
+        OmbreHaute()
+        OmbreBasse()
+    }
+}
+
+fun etiquette(e: Entree) = when {
+    e.statut == "validated" -> "validé" to Vert
+    e.relue -> "relu" to Vert
+    else -> "proposé" to Orange
+}
+
+@Composable
+private fun Carte(premier: Boolean, dernier: Boolean, titre: String, texte: String, e: Entree?, modifier: Modifier, note: String = "") = Box(
+    Modifier.fillMaxWidth().clip(formeItem(premier, dernier)).background(Gris).then(modifier).heightIn(min = 103.7.u),
+) {
+    Column(
+        Modifier.align(Alignment.CenterStart).padding(start = 22.u, end = if (dernier) 50.u else 22.u, top = 8.u, bottom = 12.u),
+    ) {
+        Mot(
+            titre, Modifier.padding(end = if (e != null) 110.u else 0.dp), taille = if (e == null || titre.length > 14) 32 else 44,
+            gras = true, lignes = 3,
+        )
+        Mot(texte, taille = 23, couleur = Doux, lignes = 2)
+        if (note.isNotEmpty()) Mot(note, Modifier.padding(top = 4.u), taille = 19, couleur = Pale)
+    }
+    if (e != null) etiquette(e).let { (nom, couleur) ->
+        Etiquette(nom, couleur, Modifier.align(Alignment.TopEnd), RoundedCornerShape(bottomStart = 13.u))
+    }
+}
+
+// --- Définition ------------------------------------------------------------------------------------------------------
+
+@Composable
+fun Definition(e: Entree) = Box(Modifier.fillMaxSize()) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 66.u, end = MARGE_D.u, top = 32.u, bottom = 260.u),
+        verticalArrangement = Arrangement.spacedBy(10.u),
+    ) { Fiche(e) }
+    OmbreHaute()
+    OmbreBasse(190)
+}
+
+@Composable
+fun Fiche(e: Entree) {
+    Mot(e.mot, taille = if (e.mot.length > 12) 52 else 71, gras = true, couleur = Color.White.copy(alpha = 0.81f))
+    etiquette(e).let { (nom, couleur) ->
+        Etiquette(nom, couleur, forme = RoundedCornerShape(topStart = 0.dp, topEnd = 18.u, bottomEnd = 18.u, bottomStart = 0.dp))
+    }
+    // trois tailles qui montent, comme sur la maquette : nature du mot, prononciation, sens
+    Dur(
+        listOfNotNull(
+            e.categorie.replace('_', ' ').ifEmpty { null },
+            if (e.relue && e.reluPar.isNotEmpty()) "relu par " + e.reluPar.joinToString() else null,
+            if (e.confirme) "confirmé par le Wiktionnaire" else null,
+        ).joinToString(" · "),
+        taille = 23, couleur = Doux,
+    )
+    if (e.prononciation.isNotEmpty()) Mot(e.prononciation, taille = 28, couleur = Doux)
+    e.sens.forEachIndexed { i, s ->
+        Column(Modifier.padding(top = if (i > 0) 14.u else 0.dp), verticalArrangement = Arrangement.spacedBy(8.u)) {
+            Mot((if (e.sens.size > 1) "${i + 1}. " else "") + s.fr, taille = 34)
+            if (s.en.isNotEmpty()) Mot(s.en, taille = 24, couleur = Doux)
+            s.exemples.forEachIndexed { j, x -> Citation(x, j == 0, j == s.exemples.lastIndex) }
+        }
+    }
+    if (e.variantes.isNotEmpty()) {
+        Dur("Autres graphies", Modifier.padding(top = 12.u), taille = 22, couleur = Doux)
+        Mot(e.variantes.take(6).joinToString(), taille = 26)
+    }
+}
+
+@Composable
+fun Citation(x: Exemple, premier: Boolean, dernier: Boolean) = Column(
+    Modifier.fillMaxWidth().clip(formeItem(premier, dernier)).background(Gris).padding(start = 22.u, end = 36.u, top = 16.u, bottom = 16.u),
+    verticalArrangement = Arrangement.spacedBy(4.u),
+) {
+    Mot(x.gun, taille = 27)
+    if (x.fr.isNotEmpty()) Mot(x.fr, taille = 23, couleur = Doux)
+    if (x.source.isNotEmpty()) Mot(x.source, taille = 19, couleur = Pale)
+}
