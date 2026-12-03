@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,11 +41,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -70,9 +71,9 @@ enum class Page(val titre: String) {
 
 // --- En-tête : logo, profil, barre de recherche ----------------------------------------------------------------
 
-/** Sur la recherche, la barre prend toute la largeur ; ailleurs elle se replie à droite, prête à resservir. */
+/** Recherche sur l'accueil et les résultats seulement ; sur les autres pages, la barre se replie en bouton Retour. */
 @Composable
-fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> Unit, profil: () -> Unit, rechercher: () -> Unit) {
+fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> Unit, profil: () -> Unit, retour: () -> Unit) {
     val court = page != Page.RECHERCHE
     val debut by animateDpAsState(if (court) 316.u else MARGE.u, tween(320), label = "barre")
     val clavier = LocalSoftwareKeyboardController.current
@@ -94,15 +95,23 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
             if (court) Dur(
                 page.titre, Modifier.align(Alignment.CenterStart).padding(start = MARGE.u).width(264.u).recentre(34), taille = 34, gras = true, lignes = 1,
             )
-            Row(
-                Modifier.fillMaxSize().padding(start = debut, end = MARGE_D.u).clip(formeBarre()).background(Gris)
-                    .padding(start = if (court) 24.u else 36.u, end = 6.u),
-                verticalAlignment = Alignment.CenterVertically,
+            val barre = Modifier.fillMaxSize().padding(start = debut, end = MARGE_D.u).clip(formeBarre()).background(Gris)
+            if (court) Row(
+                barre.clickable(role = Role.Button, onClick = retour).padding(start = 24.u),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.u),
             ) {
+                Canvas(Modifier.size(26.u, 22.u)) {
+                    val e = 2.6.dp.toPx()
+                    val m = size.height / 2
+                    drawLine(Color.White, Offset(0f, m), Offset(size.width, m), e, StrokeCap.Round)
+                    drawLine(Color.White, Offset(0f, m), Offset(m, 0f), e, StrokeCap.Round)
+                    drawLine(Color.White, Offset(0f, m), Offset(m, size.height), e, StrokeCap.Round)
+                }
+                Dur("Retour", Modifier.recentre(26), taille = 26, lignes = 1)
+            } else Row(barre.padding(start = 36.u, end = 6.u), verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(
                     texte, change,
-                    Modifier.weight(1f).fillMaxHeight().onFocusChanged { if (it.isFocused) rechercher() }
-                        .semantics { contentDescription = "Rechercher un mot en gun ou en français" },
+                    Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Rechercher un mot en gun ou en français" },
                     singleLine = true, textStyle = styleChamp(29), cursorBrush = SolidColor(Color.White),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search,
@@ -111,14 +120,13 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
                     decorationBox = { champ ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                             if (texte.isEmpty()) Dur(
-                                "Rechercher", Modifier.recentre(28), taille = if (court) 24 else 28, couleur = Color.White.copy(alpha = 0.5f), lignes = 1,
-                                espace = if (court) 0.02.em else 0.24.em,
+                                "Rechercher", Modifier.recentre(28), taille = 28, couleur = Color.White.copy(alpha = 0.5f), lignes = 1, espace = 0.24.em,
                             )
                             champ()
                         }
                     },
                 )
-                if (texte.isNotEmpty() && !court) Croix("Effacer") { change("") }
+                if (texte.isNotEmpty()) Croix("Effacer") { change("") }
             }
         }
     }

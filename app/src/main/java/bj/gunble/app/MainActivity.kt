@@ -136,7 +136,7 @@ fun Ecran(etat: Etat = viewModel()) {
             page, texte, { texte = it },
             accueil = { texte = ""; aller(Page.RECHERCHE) },
             profil = { aller(Page.PROFIL) },
-            rechercher = { menu = false; page = Page.RECHERCHE },
+            retour = { aller(Page.RECHERCHE) },
         )
         Crossfade(vue, Modifier.weight(1f), animationSpec = tween(220), label = "page") { v ->
             if (dico != null) when (v) {

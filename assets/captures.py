@@ -81,6 +81,8 @@ def parcours(p, clavier):
         sh(f"input swipe {l // 2} {int(h * .35)} {l // 2} {int(h * .85)} 120")
     sh(f"input tap {l // 3} {int(h * .3)}")
     photo(f"{p}-9-definition", 2)
+    toucher("Retour")
+    photo(f"{p}-9b-retour")
     menu("Vérifier")
     photo(f"{p}-10-verifier")
     toucher("Corriger")
