@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Produit par assets/exporter.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="42dp" android:height="42dp" android:viewportWidth="42" android:viewportHeight="42">
+<group android:translateX="-522.07" android:translateY="-71.25">
+<path android:fillColor="#FF000000" android:pathData="M529.56 98 a3.72 3.72 0 0 1 0.3 -1.47 a4.11 4.11 0 0 1 0.81 -1.23 a4.19 4.19 0 0 1 1.2 -0.84 a3.5 3.5 0 0 1 1.47 -0.32 h19.38 a3.73 3.73 0 0 1 1.48 0.3 a4.09 4.09 0 0 1 1.22 0.82 a3.79 3.79 0 0 1 0.85 1.2 a3.44 3.44 0 0 1 0.32 1.47 a9 9 0 0 1 -0.58 3.3 a8.2 8.2 0 0 1 -1.55 2.53 a9.15 9.15 0 0 1 -2.3 1.82 a14.18 14.18 0 0 1 -2.82 1.21 a18.67 18.67 0 0 1 -3.11 0.66 a24.3 24.3 0 0 1 -3.16 0.21 a29.55 29.55 0 0 1 -3 -0.16 a18.25 18.25 0 0 1 -2.91 -0.57 a14 14 0 0 1 -3 -1.25 a9.66 9.66 0 0 1 -2.42 -1.89 a8.24 8.24 0 0 1 -1.61 -2.55 A8.54 8.54 0 0 1 529.56 98 Z m5.79 -13.51 v-0.15 a7 7 0 0 1 0.63 -2.95 A7.72 7.72 0 0 1 537.67 79 a8 8 0 0 1 2.45 -1.62 a7.76 7.76 0 0 1 6 0 a7.66 7.66 0 0 1 4.11 4.11 a7.85 7.85 0 0 1 0 6 a7.66 7.66 0 0 1 -4.11 4.11 a7.85 7.85 0 0 1 -6 0 A7.71 7.71 0 0 1 537.6 90 A8.05 8.05 0 0 1 536 87.54 A7.63 7.63 0 0 1 535.35 84.53 Z" />
+</group>
+</vector>

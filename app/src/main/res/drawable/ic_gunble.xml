@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Produit par assets/exporter.py -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#2B3C9B" android:pathData="M18,0h72a18,18 0 0 1 18,18v72a18,18 0 0 1 -18,18h-72a18,18 0 0 1 -18,-18v-72a18,18 0 0 1 18,-18z" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="10" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M72,38c-6,-10 -32,-10 -32,4c0,8 8,11 16,11c-10,0 -20,4 -20,13c0,15 30,15 37,4" />
-    <path android:strokeColor="#E2B85C" android:strokeWidth="8" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M54,22l10,-9" />
+<path android:fillColor="#FF000000" android:pathData="M24 0 h60 a24 24 0 0 1 24 24 v60 a24 24 0 0 1 -24 24 h-60 a24 24 0 0 1 -24 -24 v-60 a24 24 0 0 1 24 -24 Z" />
+<group android:scaleX="0.07179" android:scaleY="0.07179" android:translateX="32.203" android:translateY="15.266">
+<path android:fillColor="#FFFFFFFF" android:pathData="M515.06 374.58 H388.51 c-36.78 0 -66.2 -17.63 -89.75 -51.48 c-39.73 -81 -108.88 -120.66 -206 -120.66 c-4.63 0 -9.21 0.08 -13.71 0.25 V24.15 c2.59 0.07 5.2 0.15 7.83 0.26 c116.25 0 217.77 29.42 301.64 88.26 C465 174.48 507.7 261.28 515.06 374.58 Z" />
+<path android:fillColor="#FFFFFFFF" android:pathData="M528.28 501.13 v540 H476.8 c-48.56 0 -95.65 -32.38 -100 -78 l-8.84 -48.57 c-70.64 91.22 -142.72 141.25 -287 141.25 H79 V878.35 q11.73 1.53 24 2.41 c138.31 0 219.26 -92.69 241.32 -213.35 H223.71 a102.38 102.38 0 0 1 -103 -103 V501.13 Z" />
+</group>
 </vector>

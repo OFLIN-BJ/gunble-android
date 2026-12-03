@@ -1,0 +1,107 @@
+"""Captures d'écran sur émulateur (lancé par .github/workflows/captures.yml) : python3 assets/captures.py DOSSIER"""
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+DOSSIER = Path(sys.argv[1])
+DOSSIER.mkdir(parents=True, exist_ok=True)
+APP = "bj.gunble.app.test"
+
+
+def adb(*a):
+    return subprocess.run(["adb", *a], capture_output=True, check=False).stdout
+
+
+def sh(cmd):
+    return adb("shell", cmd).decode("utf-8", "replace")
+
+
+def photo(nom, attente=1.5):
+    time.sleep(attente)
+    (DOSSIER / f"{nom}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    print("photo", nom, flush=True)
+
+
+def trouver(texte):
+    for _ in range(4):
+        sh("uiautomator dump /sdcard/ui.xml")
+        xml = sh("cat /sdcard/ui.xml")
+        for noeud in re.findall(r"<node [^>]*>", xml):
+            if f'text="{texte}"' in noeud or f'content-desc="{texte}"' in noeud:
+                x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', noeud).groups())
+                return (x1 + x2) // 2, (y1 + y2) // 2
+        time.sleep(1)
+    print("introuvable :", texte, flush=True)
+    return None
+
+
+def toucher(texte):
+    p = trouver(texte)
+    if p:
+        sh(f"input tap {p[0]} {p[1]}")
+        time.sleep(1.2)
+
+
+def menu(nom):
+    toucher("Ouvrir le menu")
+    toucher(nom)
+
+
+def parcours(p, clavier):
+    sh(f"am force-stop {APP}")
+    sh(f"pm clear {APP}")
+    sh(f"am start -W -n {APP}/bj.gunble.app.MainActivity")
+    photo(f"{p}-1-accueil", 6)
+    toucher("Ouvrir le menu")
+    photo(f"{p}-2-accueil-menu")
+    sh("input keyevent 4")
+    toucher("Rechercher un mot en gun ou en français")
+    if clavier:
+        photo(f"{p}-3-clavier", 3)
+    sh("input text ohu")
+    photo(f"{p}-4-resultats-ohu", 2)
+    sh("input keyevent 66")
+    photo(f"{p}-5-resultats-ohu-sans-clavier", 2)
+    toucher("Effacer")
+    toucher("Rechercher un mot en gun ou en français")
+    sh("input text ma")
+    sh("input keyevent 66")
+    photo(f"{p}-6-resultats-ma", 2)
+    toucher("Ouvrir le menu")
+    photo(f"{p}-7-resultats-menu")
+    sh("input keyevent 4")
+    l, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    for _ in range(8):
+        sh(f"input swipe {l // 2} {int(h * .7)} {l // 2} {int(h * .2)} 120")
+    photo(f"{p}-8-fin-de-liste", 2)
+    for _ in range(8):
+        sh(f"input swipe {l // 2} {int(h * .35)} {l // 2} {int(h * .85)} 120")
+    sh(f"input tap {l // 3} {int(h * .3)}")
+    photo(f"{p}-9-definition", 2)
+    menu("Vérifier")
+    photo(f"{p}-10-verifier")
+    toucher("Corriger")
+    sh(f"input swipe {l // 2} {int(h * .7)} {l // 2} {int(h * .3)} 300")
+    photo(f"{p}-11-corriger", 2)
+    menu("Questions")
+    photo(f"{p}-12-questions")
+    toucher("Dire en gun")
+    photo(f"{p}-13-dire-en-gun")
+    toucher("Je ne sais pas")
+    menu("Réglages")
+    photo(f"{p}-14-reglages")
+    toucher("Profil")
+    photo(f"{p}-15-profil")
+
+
+sh("settings put secure show_ime_with_hard_keyboard 1")
+parcours("a", True)
+sh("wm size 720x1280")
+sh("wm density 320")
+time.sleep(4)
+parcours("b", False)
+sh("wm size reset")
+sh("wm density reset")
+(DOSSIER / "journal.txt").write_text(sh("logcat -d -t 400 AndroidRuntime:E *:S"), encoding="utf-8")

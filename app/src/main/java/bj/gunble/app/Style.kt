@@ -1,0 +1,242 @@
+package bj.gunble.app
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import java.text.Normalizer
+
+// --- Mesures : les maquettes (assets/it) font 598 unités de large ----------------------------------------
+
+const val LARGEUR_MAQUETTE = 598f
+
+/** Une unité de la maquette, sur cet écran. */
+val LocalU = staticCompositionLocalOf { 0.6.dp }
+
+val Number.u: Dp
+    @Composable @ReadOnlyComposable get() = LocalU.current * toFloat()
+
+/** Taille de texte lue sur la maquette ; suit aussi le réglage de taille du téléphone. */
+val Number.t: TextUnit
+    @Composable @ReadOnlyComposable get() = (LocalU.current.value * toFloat()).sp
+
+const val MARGE = 44      // bord gauche du logo, de la recherche et des cartes
+const val MARGE_D = 47
+
+// --- Couleurs -------------------------------------------------------------------------------------------
+
+val Gris = Color(0xFF3F3F3F)
+val GrisClair = Color(0xFFE6E6E6)
+val Vert = Color(0xFF009245)
+val Orange = Color(0xFFF15A24)
+val Fort = Color.White.copy(alpha = 0.87f)
+val Doux = Color.White.copy(alpha = 0.67f)
+val Pale = Color.White.copy(alpha = 0.55f)
+
+// --- Polices --------------------------------------------------------------------------------------------
+
+/** Textes fixes de l'application : TeX Gyre Adventor, cousine libre de Century Gothic. */
+val Adventor = FontFamily(Font(R.font.adventor_regular), Font(R.font.adventor_bold, FontWeight.Bold))
+
+/** Mots et textes du dictionnaire : Noto Sans, qui place bien les tons sur ɛ, ɔ et ɖ. */
+val Noto = FontFamily(Font(R.font.noto_regular), Font(R.font.noto_bold, FontWeight.Bold))
+
+@Composable
+fun Theme(contenu: @Composable () -> Unit) = MaterialTheme(
+    colorScheme = darkColorScheme(
+        primary = Color.White, onPrimary = Color.Black, secondary = GrisClair, background = Color.Black, onBackground = Fort,
+        surface = Color.Black, onSurface = Fort, onSurfaceVariant = Doux,
+    ),
+    content = contenu,
+)
+
+/** Texte fixe de l'application. */
+@Composable
+fun Dur(
+    texte: String, modifier: Modifier = Modifier, taille: Number = 24, gras: Boolean = false, couleur: Color = Fort,
+    alignement: TextAlign? = null, interligne: TextUnit = 1.25.em, espace: TextUnit = 0.02.em, lignes: Int = Int.MAX_VALUE,
+) = Text(
+    texte, modifier, color = couleur, fontSize = taille.t, fontFamily = Adventor, fontWeight = if (gras) FontWeight.Bold else FontWeight.Normal,
+    textAlign = alignement, lineHeight = interligne, letterSpacing = espace, maxLines = lignes, overflow = TextOverflow.Ellipsis,
+)
+
+/** Texte venu du dictionnaire (mots, sens, phrases). */
+@Composable
+fun Mot(
+    texte: String, modifier: Modifier = Modifier, taille: Number = 24, gras: Boolean = false, couleur: Color = Fort,
+    lignes: Int = Int.MAX_VALUE,
+) = Text(
+    texte, modifier, color = couleur, fontSize = taille.t, fontFamily = Noto, fontWeight = if (gras) FontWeight.Bold else FontWeight.Normal,
+    lineHeight = 1.3.em, letterSpacing = 0.em, maxLines = lignes, overflow = TextOverflow.Ellipsis,
+)
+
+// --- Formes ---------------------------------------------------------------------------------------------
+
+/**
+ * Carte d'une liste. La première : angle haut gauche droit, haut droite très arrondi. La dernière est son reflet :
+ * bas gauche droit, bas droite très arrondi. Tous les autres angles sont un peu arrondis.
+ */
+@Composable
+@ReadOnlyComposable
+fun formeItem(premier: Boolean, dernier: Boolean) = RoundedCornerShape(
+    topStart = if (premier) 0.dp else 14.u,
+    topEnd = if (premier) 58.8.u else 14.u,
+    bottomEnd = if (dernier) 58.8.u else 14.u,
+    bottomStart = if (dernier) 0.dp else 14.u,
+)
+
+/** Bloc de boutons sur plusieurs colonnes : mêmes angles que la liste, vus sur l'ensemble. */
+@Composable
+@ReadOnlyComposable
+fun formeGrille(haut: Boolean, bas: Boolean, gauche: Boolean, droite: Boolean) = RoundedCornerShape(
+    topStart = if (haut && gauche) 0.dp else 14.u,
+    topEnd = if (haut && droite) 44.u else 14.u,
+    bottomEnd = if (bas && droite) 44.u else 14.u,
+    bottomStart = if (bas && gauche) 0.dp else 14.u,
+)
+
+/** La barre de recherche : gauche droite, bout droit en demi-cercle. */
+@Composable
+@ReadOnlyComposable
+fun formeBarre() = RoundedCornerShape(topStart = 0.dp, topEnd = 30.8.u, bottomEnd = 30.8.u, bottomStart = 0.dp)
+
+// --- Composants -------------------------------------------------------------------------------------------
+
+@Composable
+fun Bouton(
+    texte: String, modifier: Modifier = Modifier, fond: Color = Color.White, forme: Shape = formeBarre(), actif: Boolean = true,
+    action: () -> Unit,
+) {
+    val c by animateColorAsState(if (actif) fond else Gris, label = "bouton")
+    val encre = if (!actif) Color.White.copy(alpha = 0.35f) else if (fond == Color.White || fond == GrisClair) Color.Black else Color.White
+    Box(
+        modifier.clip(forme).background(c).clickable(enabled = actif, role = Role.Button, onClick = action)
+            .heightIn(min = 48.dp).padding(horizontal = 16.u, vertical = 10.u),
+        contentAlignment = Alignment.Center,
+    ) { Dur(texte, taille = 25, couleur = encre, alignement = TextAlign.Center) }
+}
+
+/** Choix entre deux ou trois vues. */
+@Composable
+fun Choix(noms: List<String>, choisi: Int, change: (Int) -> Unit) =
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.u)) {
+        noms.forEachIndexed { i, nom ->
+            Bouton(
+                nom, Modifier.weight(1f), fond = if (i == choisi) GrisClair else Gris,
+                forme = formeGrille(true, true, i == 0, i == noms.lastIndex),
+            ) { change(i) }
+        }
+    }
+
+@Composable
+fun Etiquette(texte: String, couleur: Color, modifier: Modifier = Modifier, forme: Shape) = Box(
+    modifier.clip(forme).background(couleur).defaultMinSize(minWidth = 112.u, minHeight = 36.u).padding(start = 14.u, end = 20.u, bottom = 2.u),
+    contentAlignment = Alignment.Center,
+) { Dur(texte, taille = 25, couleur = Color.White, lignes = 1) }
+
+@Composable
+fun Croix(nom: String, modifier: Modifier = Modifier, action: () -> Unit) = Box(
+    modifier.size(44.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = action).semantics { contentDescription = nom },
+    contentAlignment = Alignment.Center,
+) {
+    Canvas(Modifier.size(20.u)) {
+        val e = size.width * 0.12f
+        drawLine(Doux, Offset(0f, 0f), Offset(size.width, size.height), e, StrokeCap.Round)
+        drawLine(Doux, Offset(size.width, 0f), Offset(0f, size.height), e, StrokeCap.Round)
+    }
+}
+
+// --- Champs de saisie ---------------------------------------------------------------------------------------
+
+@Composable
+fun styleChamp(taille: Number = 28) = TextStyle(color = Color.White, fontFamily = Noto, fontSize = taille.t, lineHeight = 1.3.em)
+
+@Composable
+private fun CadreChamp(champ: @Composable () -> Unit) = Box(
+    Modifier.fillMaxWidth().clip(formeItem(true, false)).background(Gris).heightIn(min = 52.dp).padding(horizontal = 24.u, vertical = 14.u),
+    contentAlignment = Alignment.CenterStart,
+) { champ() }
+
+@Composable
+fun ChampTexte(valeur: String, change: (String) -> Unit, titre: String) = Column(verticalArrangement = Arrangement.spacedBy(6.u)) {
+    Dur(titre, taille = 22, couleur = Doux)
+    BasicTextField(
+        valeur, change, Modifier.fillMaxWidth().semantics { contentDescription = titre }, textStyle = styleChamp(),
+        cursorBrush = SolidColor(Color.White), decorationBox = { CadreChamp(it) },
+    )
+}
+
+private val LETTRES = listOf("ɛ", "ɔ", "ɖ", "ẹ", "ọ", "ŋ")
+private val TONS = listOf("á" to "́", "à" to "̀", "â" to "̂", "ã" to "̃")
+
+@Composable
+fun ChampGun(valeur: TextFieldValue, change: (TextFieldValue) -> Unit, titre: String, lignes: Int = 1) {
+    fun inserer(t: String) {
+        val avant = valeur.text.substring(0, valeur.selection.min)
+        val apres = valeur.text.substring(valeur.selection.max)
+        val debut = Normalizer.normalize(avant + t, Normalizer.Form.NFC)
+        change(TextFieldValue(debut + apres, TextRange(debut.length)))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.u)) {
+        Dur(titre, taille = 22, couleur = Doux)
+        BasicTextField(
+            valeur, change, Modifier.fillMaxWidth().semantics { contentDescription = titre }, textStyle = styleChamp(30),
+            cursorBrush = SolidColor(Color.White), singleLine = lignes == 1, minLines = lignes, decorationBox = { CadreChamp(it) },
+        )
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.u)) {
+            LETTRES.forEach { l -> Touche(l, l, Gris) { inserer(l) } }
+            TONS.forEach { (vu, t) -> Touche("◌$t", "ton $vu", Color(0xFF2A2A2A)) { inserer(t) } }
+        }
+    }
+}
+
+@Composable
+private fun Touche(signe: String, nom: String, fond: Color, action: () -> Unit) = Box(
+    Modifier.size(44.dp).clip(RoundedCornerShape(14.u)).background(fond).clickable(role = Role.Button, onClick = action)
+        .semantics { contentDescription = nom },
+    contentAlignment = Alignment.Center,
+) { Mot(signe, taille = 30) }
