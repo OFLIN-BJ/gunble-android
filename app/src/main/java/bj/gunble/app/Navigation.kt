@@ -1,6 +1,7 @@
 package bj.gunble.app
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -71,10 +72,10 @@ enum class Page(val titre: String) {
 
 // --- En-tête : logo, profil, barre de recherche ----------------------------------------------------------------
 
-/** Recherche sur l'accueil et les résultats seulement ; sur les autres pages, la barre se replie en bouton Retour. */
+/** Recherche sur l'accueil et les résultats ; sur une définition, la barre se replie en bouton Retour ; ailleurs, rien. */
 @Composable
 fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> Unit, profil: () -> Unit, retour: () -> Unit) {
-    val court = page != Page.RECHERCHE
+    val court = page == Page.DEFINITION
     val debut by animateDpAsState(if (court) 316.u else MARGE.u, tween(320), label = "barre")
     val clavier = LocalSoftwareKeyboardController.current
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 16.u)) {
@@ -91,10 +92,7 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
             Spacer(Modifier.weight(1f))
             IconeRonde(R.drawable.ic_profil, "Profil", 46.u, Modifier, true, profil)
         }
-        Box(Modifier.padding(top = 20.u).fillMaxWidth().height(61.6.u.coerceAtLeast(40.dp))) {
-            if (court) Dur(
-                page.titre, Modifier.align(Alignment.CenterStart).padding(start = MARGE.u).width(264.u).recentre(34), taille = 34, gras = true, lignes = 1,
-            )
+        if (court || page == Page.RECHERCHE) Box(Modifier.padding(top = 20.u).fillMaxWidth().height(61.6.u.coerceAtLeast(40.dp))) {
             val barre = Modifier.fillMaxSize().padding(start = debut, end = MARGE_D.u).clip(formeBarre()).background(Gris)
             if (court) Row(
                 barre.clickable(role = Role.Button, onClick = retour).padding(start = 24.u),
@@ -180,13 +178,17 @@ private val ICONES = listOf(
 
 /** Fermé : gros, collé au bord, fondu dans le noir à gauche. Ouvert : plus petit, sans ombre, icônes en arc autour. */
 @Composable
-fun Menu(ouvert: Boolean, bascule: () -> Unit, va: (Page) -> Unit) {
+fun Menu(page: Page, ouvert: Boolean, bascule: () -> Unit, va: (Page) -> Unit) {
     val p by animateFloatAsState(if (ouvert) 1f else 0f, spring<Float>(0.72f, Spring.StiffnessMediumLow), label = "menu")
     val traces = remember { TRACE_G.map { PathParser().parsePathString(it).toPath() } }
     val barre = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (ouvert) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = bascule))
         val milieu = maxHeight - barre - 154.u
+        // titre de la page, juste sous le G
+        Crossfade(page.titre, Modifier.offset(31.u, milieu + 110.u), label = "titre") {
+            if (it.isNotEmpty()) Dur(it, taille = 40, gras = true, interligne = 1.2.em, lignes = 1)
+        }
         val l = lerp(92.u, 59.6.u, p)
         val h = l * (G_H / G_L)
         val zone = 46.u.coerceAtLeast(44.dp)

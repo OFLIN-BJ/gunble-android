@@ -160,5 +160,5 @@ fun Ecran(etat: Etat = viewModel()) {
             else -> texte = ""
         }
     }
-    Menu(menu, { menu = !menu; focus.clearFocus() }, ::aller)
+    Menu(page, menu, { menu = !menu; focus.clearFocus() }, ::aller)
 }
