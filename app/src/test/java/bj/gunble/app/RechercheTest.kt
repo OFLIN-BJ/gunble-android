@@ -1,0 +1,47 @@
+package bj.gunble.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class RechercheTest {
+    private val dossier = File("src/main/assets/v1")
+    private val dico = Lecture.lire(
+        File(dossier, "meta.json").readText(), File(dossier, "dictionnaire.json").readText(),
+        File(dossier, "a-collecter.json").readText(), File(dossier, "a-expliquer.json").readText(),
+    )
+
+    private fun mots(q: String) = Recherche.chercher(dico.entrees, q).map { it.id }
+
+    @Test
+    fun lesDonneesSeLisent() {
+        assertTrue(dico.entrees.size > 1000)
+        assertEquals(dico.entrees.size, dico.entrees.map { it.id }.toSet().size)
+        assertTrue(dico.entrees.all { it.mot.isNotBlank() && it.sens.isNotEmpty() })
+        assertTrue(dico.aExpliquer.isNotEmpty())
+    }
+
+    @Test
+    fun onChercheSansTons() {
+        assertEquals(Recherche.cleGun("ohù"), Recherche.cleGun("oxú"))
+        assertEquals("gbeto", Recherche.cleGun("gbẹtọ"))
+        assertEquals("gbeto", Recherche.cleGun("Gbɛtɔ"))
+        val r = mots("ohu")
+        assertTrue("goun-ohu-001" in r && "goun-ohu-002" in r)
+    }
+
+    @Test
+    fun onChercheEnFrancais() {
+        assertEquals("oeuf", Recherche.cleFr("œuf"))
+        assertTrue("goun-ohu-001" in mots("mer"))
+        assertTrue("goun-azin-001" in mots("oeuf"))
+    }
+
+    @Test
+    fun rechercheVide() = assertTrue(mots("   ").isEmpty())
+
+    @Test
+    fun aucunExtraitDeLaBibleGun() =
+        assertTrue("bible-bwl23:" !in File(dossier, "dictionnaire.json").readText())
+}

@@ -1,0 +1,32 @@
+name: APK
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+      - name: Données à jour
+        run: |
+          for f in meta dictionnaire a-collecter a-expliquer; do
+            curl -fsSL "https://raw.githubusercontent.com/jules-mahounou/gunble/main/dist/v1/$f.json" -o "app/src/main/assets/v1/$f.json"
+          done
+      - name: Tests et compilation
+        run: gradle --no-daemon testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: gunble-apk, path: app/build/outputs/apk/debug/app-debug.apk }
+      - name: Publier la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk gunble-${{ github.ref_name }}.apk
+          gh release create "${{ github.ref_name }}" gunble-*.apk --generate-notes

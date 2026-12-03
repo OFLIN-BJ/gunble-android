@@ -1,0 +1,116 @@
+package bj.gunble.app
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.Normalizer
+
+data class Exemple(val gun: String, val fr: String, val source: String)
+data class Sens(val fr: String, val en: String, val domaine: String, val exemples: List<Exemple>)
+
+data class Entree(
+    val id: String,
+    val mot: String,
+    val categorie: String,
+    val statut: String,
+    val sens: List<Sens>,
+    val frequence: Int,
+    val variantes: List<String>,
+    val prononciation: String,
+    val reluPar: List<String>,
+    val confirme: Boolean,
+) {
+    val nomPropre get() = categorie == "nom_propre"
+    val relue get() = statut == "review" || statut == "validated"
+    val resume get() = sens.joinToString(" ; ") { it.fr }
+
+    /** Clés de recherche : le mot et ses graphies, sans tons. */
+    val clesGun: List<String> = (listOf(mot) + variantes).map(Recherche::cleGun).distinct()
+
+    /** Chaque sens découpé en mots ou groupes : « terre, pays » -> terre / pays. */
+    val clesFr: List<String> = sens.flatMap { it.fr.split(';', ',', '(', ')') }
+        .map(Recherche::cleFr).filter { it.isNotEmpty() }
+}
+
+data class Expression(val id: String, val gun: String, val fr: String, val motAMot: List<Pair<String, String>>)
+data class ACollecter(val fr: String, val en: String, val domaine: String)
+data class AExpliquer(val mot: String, val exemples: List<Exemple>)
+
+data class Dictionnaire(
+    val version: String,
+    val date: String,
+    val entrees: List<Entree>,
+    val expressions: List<Expression>,
+    val aCollecter: List<ACollecter>,
+    val aExpliquer: List<AExpliquer>,
+)
+
+object Recherche {
+    private val marques = Regex("\\p{Mn}+")
+    private val espaces = Regex("\\s+")
+
+    private fun sansAccents(s: String) =
+        marques.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "")
+
+    /** « Ohù », « oxu » et « ohu » se cherchent pareil ; ɛ = e, ɔ = o ; graphie du Bénin x = h. */
+    fun cleGun(s: String): String = sansAccents(s)
+        .replace('ɛ', 'e').replace('ɔ', 'o').replace('ɖ', 'd').replace('ŋ', 'n').replace('x', 'h')
+        .replace("'", "").replace("’", "").trim()
+
+    fun cleFr(s: String): String = espaces.replace(sansAccents(s).replace("œ", "oe").replace('’', '\''), " ").trim()
+
+    /** Plus le score est petit, meilleur est le résultat ; null = ne correspond pas. */
+    fun score(e: Entree, gun: String, fr: String): Int? = when {
+        e.clesGun.any { it == gun } -> 0
+        e.clesFr.any { it == fr } -> 1
+        e.clesGun.any { it.startsWith(gun) } -> 2
+        e.clesFr.any { it.startsWith(fr) } -> 3
+        gun.length >= 3 && e.clesGun.any { gun in it } -> 4
+        fr.length >= 3 && e.clesFr.any { fr in it } -> 5
+        else -> null
+    }
+
+    fun chercher(entrees: List<Entree>, texte: String, max: Int = 80): List<Entree> {
+        val gun = cleGun(texte)
+        val fr = cleFr(texte)
+        if (gun.isEmpty() || fr.isEmpty()) return emptyList()
+        return entrees.mapNotNull { e -> score(e, gun, fr)?.let { it to e } }
+            .sortedWith(compareBy<Pair<Int, Entree>> { it.first }.thenBy { it.second.nomPropre }
+                .thenByDescending { it.second.frequence }.thenBy { it.second.mot })
+            .take(max).map { it.second }
+    }
+}
+
+object Lecture {
+    private fun JSONArray?.objets(): List<JSONObject> = if (this == null) emptyList() else List(length()) { getJSONObject(it) }
+    private fun JSONArray?.textes(): List<String> = if (this == null) emptyList() else List(length()) { getString(it) }
+    private fun JSONObject.txt(k: String): String = if (isNull(k)) "" else optString(k, "")
+
+    private fun exemples(o: JSONObject) = o.optJSONArray("exemples").objets()
+        .map { Exemple(it.txt("gun"), it.txt("fr"), it.txt("source")) }
+
+    fun lire(meta: String, dico: String, collecter: String, expliquer: String): Dictionnaire {
+        val m = JSONObject(meta)
+        val d = JSONObject(dico)
+        val entrees = d.getJSONArray("entrees").objets().map { o ->
+            Entree(
+                id = o.getString("id"), mot = o.getString("mot"), categorie = o.txt("categorie"), statut = o.txt("statut"),
+                sens = o.getJSONArray("sens").objets().map { Sens(it.txt("fr"), it.txt("en"), it.txt("domaine"), exemples(it)) },
+                frequence = o.optInt("frequence"), variantes = o.optJSONArray("variantes").textes(),
+                prononciation = o.txt("prononciation"), reluPar = o.optJSONArray("relu_par").textes(),
+                confirme = o.optJSONArray("confirme_par") != null,
+            )
+        }
+        val expressions = d.optJSONArray("expressions").objets().map { o ->
+            val mm = o.optJSONArray("mot_a_mot")
+            val paires = if (mm == null) emptyList() else List(mm.length()) { i ->
+                mm.getJSONArray(i).let { it.getString(0) to it.getString(1) }
+            }
+            Expression(o.getString("id"), o.getString("gun"), o.txt("fr"), paires)
+        }
+        return Dictionnaire(
+            version = m.getString("version"), date = m.txt("date"), entrees = entrees, expressions = expressions,
+            aCollecter = JSONArray(collecter).objets().map { ACollecter(it.getString("fr"), it.txt("en"), it.txt("domaine")) },
+            aExpliquer = JSONArray(expliquer).objets().map { AExpliquer(it.getString("mot"), exemples(it)) },
+        )
+    }
+}
