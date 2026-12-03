@@ -79,7 +79,7 @@ def parcours(p, clavier):
     photo(f"{p}-8-fin-de-liste", 2)
     for _ in range(8):
         sh(f"input swipe {l // 2} {int(h * .35)} {l // 2} {int(h * .85)} 120")
-    sh(f"input tap {l // 3} {int(h * .3)}")
+    sh(f"input tap {l // 3} {int(h * .36)}")
     photo(f"{p}-9-definition", 2)
     toucher("Retour")
     toucher("Effacer")
@@ -91,8 +91,9 @@ def parcours(p, clavier):
     photo(f"{p}-9c-nouveau-mot")
     toucher("Son sens en français")
     sh("input text essai")
-    sh("input keyevent 4")
-    time.sleep(1)
+    photo(f"{p}-9c2-saisie")
+    for _ in range(3):
+        sh(f"input swipe {l // 2} {int(h * .5)} {l // 2} {int(h * .15)} 300")
     toucher("Proposer ce mot")
     photo(f"{p}-9d-mot-propose")
     toucher("Effacer")
