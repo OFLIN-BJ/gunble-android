@@ -1,7 +1,7 @@
 # Gunble pour Android
 
 Dictionnaire gun – français **hors ligne**, et outil de contribution pour les locuteurs.
-Projet de **Jules TODJINOU**. Données : [gunble](https://github.com/jules-mahounou/gunble).
+Projet de **Jules TODJINOU**. Données : [gunble](https://github.com/OFLIN-BJ/gunble).
 
 - **Chercher** en gun ou en français, sans avoir à taper les tons.
 - **Vérifier** les mots proposés : juste, faux, corriger.
@@ -15,11 +15,15 @@ jsDelivr et vérifie chaque fichier (sha256) avant de le remplacer.
 
 ## Compiler
 
-GitHub Actions (`.github/workflows/apk.yml`) compile l'APK à chaque envoi sur `main`. Une étiquette `v…` le publie dans
-les Releases. En local : JDK 17, SDK Android 35, Gradle 8.10.2, puis `gradle assembleDebug`.
+GitHub Actions (`.github/workflows/apk.yml`) :
 
-L'APK actuel est une version de **test** : sa signature change à chaque compilation, il faut donc désinstaller l'ancienne
-version avant d'installer la nouvelle (envoyer ses réponses avant). Une clé de signature sera nécessaire pour la diffusion.
+- **chaque envoi sur `main`** : tests et APK de test (`gunble-test`, onglet Actions). Il s'installe à côté de la vraie
+  application ; sa signature change à chaque fois, il faut désinstaller l'ancien test avant d'installer le nouveau ;
+- **chaque étiquette `v…`** (ex : `v0.1.0`) : APK **signé**, publié dans les Releases. Il faut les secrets
+  `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD`.
+
+L'adresse des données suit le propriétaire du dépôt (`<propriétaire>/gunble`). En local : JDK 17, SDK Android 35,
+Gradle 8.10.2, puis `gradle assembleDebug`.
 
 ## Intégrer un envoi
 

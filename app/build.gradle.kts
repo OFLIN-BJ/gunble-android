@@ -4,6 +4,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Dépôt des données : suit le propriétaire du dépôt GitHub (compte ou organisation) au moment de la compilation.
+val depotDonnees = providers.gradleProperty("depotDonnees").getOrElse("OFLIN-BJ/gunble")
+// Android exige un numéro croissant, et un nom lisible : 0.1.0 pour l'étiquette v0.1.0.
+val numero = providers.environmentVariable("GITHUB_RUN_NUMBER").getOrElse("1").toInt()
+val etiquette = providers.environmentVariable("GITHUB_REF_NAME").getOrElse("")
+val cle: String? = providers.environmentVariable("ANDROID_KEYSTORE_FILE").orNull
+
 android {
     namespace = "bj.gunble.app"
     compileSdk = 35
@@ -11,10 +18,30 @@ android {
         applicationId = "bj.gunble.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = numero
+        versionName = if (Regex("v\\d.*").matches(etiquette)) etiquette.drop(1) else "0.0.$numero"
+        buildConfigField("String", "DEPOT_DONNEES", "\"$depotDonnees\"")
     }
-    buildFeatures { compose = true }
+    signingConfigs {
+        if (cle != null) create("diffusion") {
+            storeFile = file(cle)
+            storeType = "pkcs12"
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = "gunble"
+            keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        getByName("debug") { applicationIdSuffix = ".test" }   // la version de test s'installe à côté de la vraie
+        getByName("release") {
+            isMinifyEnabled = false
+            if (cle != null) signingConfig = signingConfigs.getByName("diffusion")
+        }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

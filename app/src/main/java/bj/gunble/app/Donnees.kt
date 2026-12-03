@@ -12,7 +12,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-const val API = "https://cdn.jsdelivr.net/gh/jules-mahounou/gunble@main/dist/v1"
+private val API = "https://cdn.jsdelivr.net/gh/${BuildConfig.DEPOT_DONNEES}@main/dist/v1"
 private val FICHIERS = listOf("dictionnaire.json", "a-collecter.json", "a-expliquer.json")
 
 /** Dictionnaire embarqué dans l'application, remplacé par une version plus récente quand il y a du réseau. */
