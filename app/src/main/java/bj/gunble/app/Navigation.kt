@@ -111,7 +111,7 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
             } else Row(barre.padding(start = 36.u, end = 6.u), verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(
                     texte, change,
-                    Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Rechercher un mot en gun ou en français" },
+                    Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Rechercher un mot en gun, en français ou en anglais" },
                     singleLine = true, textStyle = styleChamp(31), cursorBrush = SolidColor(Color.White),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search,

@@ -71,7 +71,7 @@ fun Accueil(dico: Dictionnaire) = Box(Modifier.fillMaxSize().navigationBarsPaddi
     Column(Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = (MARGE + 8).u, bottom = 232.u), horizontalAlignment = Alignment.End) {
         Dur("LE GUN, MOT À MOT", taille = 39.6, gras = true, couleur = Color.White.copy(alpha = 0.9f), alignement = TextAlign.End)
         Dur(
-            "${nombre(dico.entrees.size)} mots, sans réseau.\nEn gun ou en français,\nmême sans les tons.",
+            "${nombre(dico.entrees.size)} mots, sans réseau.\nEn gun, français ou anglais,\nmême sans les tons.",
             Modifier.padding(top = 14.u), taille = 27, couleur = Color(0xFFCCCCCC).copy(alpha = 0.81f), alignement = TextAlign.End,
             interligne = 1.2.em,
         )
@@ -112,7 +112,7 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
             }
             itemsIndexed(mots, key = { _, e -> e.id }) { i, e ->
                 val n = ajouts.size + i
-                Carte(n == 0, n == total - 1, e.mot, e.resume, etiquette(e), Modifier.clickable { ouvrir(e.id) })
+                Carte(n == 0, n == total - 1, e.mot, if (Recherche.parAnglais(e, texte)) e.resume + " · " + e.resumeEn else e.resume, etiquette(e), Modifier.clickable { ouvrir(e.id) })
             }
             itemsIndexed(expressions, key = { _, x -> x.id }) { i, x ->
                 val n = ajouts.size + mots.size + i

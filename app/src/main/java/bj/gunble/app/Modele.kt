@@ -22,6 +22,7 @@ data class Entree(
     val nomPropre get() = categorie == "nom_propre"
     val relue get() = statut == "review" || statut == "validated"
     val resume get() = sens.joinToString(" ; ") { it.fr }
+    val resumeEn get() = sens.map { it.en }.filter { it.isNotEmpty() }.joinToString(" ; ")
 
     /** Clés de recherche : le mot et ses graphies, sans tons. */
     val clesGun: List<String> = (listOf(mot) + variantes).map(Recherche::cleGun).distinct()
@@ -29,6 +30,10 @@ data class Entree(
     /** Chaque sens découpé en mots ou groupes : « terre, pays » -> terre / pays. */
     val clesFr: List<String> = sens.flatMap { it.fr.split(';', ',', '(', ')') }
         .map(Recherche::cleFr).filter { it.isNotEmpty() }
+
+    /** Pareil en anglais ; « to believe » se trouve aussi par « believe ». */
+    val clesEn: List<String> = sens.flatMap { it.en.split(';', ',', '(', ')', '.') }
+        .map { Recherche.cleFr(it).removePrefix("to ") }.filter { it.isNotEmpty() }
 }
 
 data class Expression(val id: String, val gun: String, val fr: String, val motAMot: List<Pair<String, String>>)
@@ -62,12 +67,20 @@ object Recherche {
     fun score(e: Entree, gun: String, fr: String): Int? = when {
         e.clesGun.any { it == gun } -> 0
         e.clesFr.any { it == fr } -> 1
-        e.clesGun.any { it.startsWith(gun) } -> 2
-        e.clesFr.any { it.startsWith(fr) } -> 3
-        gun.length >= 3 && e.clesGun.any { gun in it } -> 4
-        fr.length >= 3 && e.clesFr.any { fr in it } -> 5
+        e.clesEn.any { it == anglais(fr) } -> 2
+        e.clesGun.any { it.startsWith(gun) } -> 3
+        e.clesFr.any { it.startsWith(fr) } -> 4
+        fr.length >= 3 && e.clesEn.any { it.startsWith(anglais(fr)) } -> 5
+        gun.length >= 3 && e.clesGun.any { gun in it } -> 6
+        fr.length >= 3 && e.clesFr.any { fr in it } -> 7
+        fr.length >= 4 && e.clesEn.any { anglais(fr) in it } -> 8
         else -> null
     }
+
+    private fun anglais(s: String) = s.removePrefix("to ")
+
+    /** Le mot n'a été trouvé que par son sens anglais : la liste montre alors aussi l'anglais. */
+    fun parAnglais(e: Entree, texte: String): Boolean = score(e, cleGun(texte), cleFr(texte)) in listOf(2, 5, 8)
 
     fun chercher(entrees: List<Entree>, texte: String, max: Int = 80): List<Entree> {
         val gun = cleGun(texte)
