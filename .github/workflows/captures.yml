@@ -13,6 +13,9 @@ permissions:
 
 env:
   DEPOT_DONNEES: ${{ github.repository_owner }}/gunble
+  # base OFLIN : adresse et clé publique (la clé secrète ne va jamais dans l'application)
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_CLE_PUBLIQUE: ${{ secrets.SUPABASE_CLE_PUBLIQUE }}
 
 jobs:
   captures:

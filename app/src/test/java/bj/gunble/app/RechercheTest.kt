@@ -39,6 +39,16 @@ class RechercheTest {
     }
 
     @Test
+    fun onChercheEnAnglais() {
+        assertTrue("goun-ohu-001" in mots("sea"))
+        assertTrue("goun-ohu-002" in mots("Bone"))
+        assertTrue(mots("to believe").isNotEmpty())
+        assertEquals(mots("believe").first(), mots("to believe").first())
+        assertTrue(Recherche.parAnglais(dico.entrees.first { it.id == "goun-ohu-001" }, "sea"))
+        assertTrue(!Recherche.parAnglais(dico.entrees.first { it.id == "goun-ohu-001" }, "mer"))
+    }
+
+    @Test
     fun rechercheVide() = assertTrue(mots("   ").isEmpty())
 
     @Test
