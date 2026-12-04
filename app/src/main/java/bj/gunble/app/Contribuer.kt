@@ -405,10 +405,13 @@ fun Reglages(etat: Etat, dico: Dictionnaire, agir: (Action) -> Unit = {}) = Defi
         if (bientot.isNotEmpty()) Dur("Bientôt : ${bientot.joinToString()}.", taille = 22, couleur = Doux)
         if (etat.avisLangue.isNotEmpty()) Dur(etat.avisLangue, taille = 22, couleur = Doux)
     }
-    val lignes = listOf(
-        nombre(dico.entrees.size) to "mots et noms",
+    // les mêmes comptes que l'accueil : tous les mots, puis le détail
+    val lignes = listOfNotNull(
+        nombre(dico.entrees.size + dico.formes.size) to "mots en tout",
+        nombre(dico.entrees.size) to "définis",
         nombre(dico.entrees.count { it.relue }) to "relus par des locuteurs",
-        nombre(dico.expressions.size) to "expressions",
+        if (dico.formes.isNotEmpty()) nombre(dico.formes.size) to "sans définition" else null,
+        if (dico.expressions.isNotEmpty()) nombre(dico.expressions.size) to "expressions" else null,
     )
     Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
         lignes.forEachIndexed { i, (n, nom) ->
@@ -427,10 +430,22 @@ fun Reglages(etat: Etat, dico: Dictionnaire, agir: (Action) -> Unit = {}) = Defi
     if (etat.message.isNotEmpty()) Dur(etat.message, taille = 24)
     etat.config.emplacements["reglages"]?.let { Briques(it, dico, agir) }
     Dur("À propos", Modifier.padding(top = 14.u), taille = 30, gras = true)
+    // modifiables à distance (app.json, textes « reglages.apropos » et « reglages.donnees »)
+    val valeurs = mapOf("version" to BuildConfig.VERSION_NAME, "langue" to etat.langue.mot)
     Dur(
-        "Gunble ${BuildConfig.VERSION_NAME}, projet porté par Jules TODJINOU, sous OFLIN " +
-            "(Organisation du Fonds Linguistique et de l'Identité Nationale).\n\n" +
-            "Données CC BY-SA 4.0 : Gunble et ses contributeurs, ECC-Cantiques, Wiktionnaire, Wikipédia en gun.\n\n" +
+        etat.config.texte(
+            "reglages.apropos",
+            "Gunble {version}, projet porté par Jules TODJINOU, sous OFLIN " +
+                "(Organisation privée du Fonds Linguistique et de l'Identité Nationale).",
+            valeurs,
+        ) + "\n\n" +
+            etat.config.texte(
+                "reglages.donnees",
+                if (etat.langue.code == GUN) "Données CC BY-SA 4.0 : Gunble et ses contributeurs, ECC-Cantiques, Wiktionnaire, Wikipédia en gun."
+                else "Données CC BY-SA 4.0 : Gunble et ses contributeurs ; correspondances tirées de la Bible en {langue} " +
+                    "(formes seulement), de Louis Segond 1910 et de la King James ; Wiktionnaire.",
+                valeurs,
+            ) + "\n\n" +
             "Polices : TeX Gyre Adventor (licence GUST) et Noto Sans (licence OFL).",
         taille = 22, couleur = Doux,
     )
