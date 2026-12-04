@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.runtime.Composable
@@ -174,7 +176,6 @@ fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
 
 @Composable
 fun Profil(etat: Etat) = Defilante {
-    val ctx = LocalContext.current
     val c = etat.carnet
     var nom by remember { mutableStateOf(c.nom) }
     var region by remember { mutableStateOf(c.region) }
@@ -189,10 +190,19 @@ fun Profil(etat: Etat) = Defilante {
     val justes = reponses.count { it.verdict == "juste" }
     val corriges = reponses.count { it.verdict == "corrige" || it.verdict == "faux" }
     val proposes = reponses.count { it.verdict == "propose" }
-    val attente = reponses.count { it.date > c.dernierEnvoi }
+    val attente = if (Serveur.actif) c.enAttente() else reponses.count { it.date > c.dernierEnvoi }
     Chiffres(listOf(listOf(justes to "confirmés", corriges to "corrigés"), listOf(proposes to "proposés", attente to "à envoyer")))
     ChampTexte(nom, { nom = it; noter() }, "Nom ou pseudonyme")
     ChampTexte(region, { region = it; noter() }, "Région (Porto-Novo, Adjarra, Badagry…)")
+    if (Serveur.actif) Dur(
+        when {
+            !accord -> "Tes réponses restent sur ce téléphone : coche l'accord ci-dessous pour les partager avec OFLIN."
+            attente > 0 -> "Tes réponses partent toutes seules vers OFLIN dès qu'il y a du réseau. ${nombre(attente)} en attente."
+            reponses.isNotEmpty() -> "Merci ! Toutes tes réponses sont arrivées chez OFLIN. Les autres locuteurs vont les vérifier."
+            else -> "Tes réponses partiront toutes seules vers OFLIN dès qu'il y a du réseau."
+        },
+        taille = 22, couleur = if (accord && attente == 0 && reponses.isNotEmpty()) Vert.copy(alpha = 1f) else Doux,
+    )
     Row(Modifier.clickable { accord = !accord; noter() }, verticalAlignment = Alignment.CenterVertically) {
         Checkbox(
             accord, { accord = it; noter() },
@@ -200,6 +210,16 @@ fun Profil(etat: Etat) = Defilante {
         )
         Dur("J'accepte que mes réponses et ce nom soient publiés avec le dictionnaire (licence CC BY-SA 4.0).", taille = 22, couleur = Doux)
     }
+    if (!Serveur.actif) EnvoiManuel(etat, reponses, nom, accord)
+    else if (accord && attente > 0) Bouton("Envoyer maintenant", Modifier.fillMaxWidth(), Vert) { etat.envoyer() }
+    if (reponses.isNotEmpty()) ListeReponses(etat, reponses)
+}
+
+/** Sans base configurée : le fichier part par WhatsApp, l'e-mail… */
+@Composable
+private fun EnvoiManuel(etat: Etat, reponses: List<Reponse>, nom: String, accord: Boolean) {
+    val ctx = LocalContext.current
+    val c = etat.carnet
     val libelle = when (reponses.size) {
         0 -> "Aucune réponse à envoyer"
         1 -> "Envoyer ma réponse"
@@ -226,7 +246,11 @@ fun Profil(etat: Etat) = Defilante {
             if (c.dernierEnvoi.isNotEmpty()) " Dernier envoi préparé : ${c.dernierEnvoi.take(10)}." else "",
         taille = 21, couleur = Doux,
     )
-    if (reponses.isNotEmpty()) {
+}
+
+@Composable
+private fun ColumnScope.ListeReponses(etat: Etat, reponses: List<Reponse>) {
+    run {
         var filtre by rememberSaveable { mutableStateOf("") }
         val trouvees = remember(filtre, reponses) {
             val g = Recherche.cleGun(filtre)
@@ -351,3 +375,22 @@ fun Reglages(etat: Etat, dico: Dictionnaire) = Defilante {
         taille = 22, couleur = Doux,
     )
 }
+
+/** Demandé une seule fois, à la première réponse. */
+@Composable
+fun Accord(etat: Etat) = AlertDialog(
+    onDismissRequest = { etat.accepter(false) },
+    containerColor = Color(0xFF1E1E1E),
+    shape = RoundedCornerShape(36.u),
+    title = { Dur("Partager tes réponses ?", taille = 32, gras = true) },
+    text = {
+        Dur(
+            "Elles partiront toutes seules vers OFLIN dès qu'il y a du réseau. D'autres locuteurs les vérifieront, " +
+                "et elles entreront dans le dictionnaire de tous (licence CC BY-SA 4.0).\n\n" +
+                "Ton nom n'est pas obligatoire : tu peux en mettre un, ou un pseudonyme, dans Profil.",
+            taille = 24, couleur = Doux,
+        )
+    },
+    confirmButton = { Bouton("Oui, partager", fond = Vert) { etat.accepter(true) } },
+    dismissButton = { Bouton("Plus tard", fond = Gris) { etat.accepter(false) } },
+)

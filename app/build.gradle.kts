@@ -10,6 +10,9 @@ val depotDonnees = providers.gradleProperty("depotDonnees").getOrElse("OFLIN-BJ/
 val numero = providers.environmentVariable("GITHUB_RUN_NUMBER").getOrElse("1").toInt()
 val etiquette = providers.environmentVariable("GITHUB_REF_NAME").getOrElse("")
 val cle: String? = providers.environmentVariable("ANDROID_KEYSTORE_FILE").orNull
+// Base OFLIN (Supabase) : adresse et clé PUBLIQUE, données par les secrets GitHub. Absentes : envoi manuel.
+val supabaseUrl = providers.environmentVariable("SUPABASE_URL").getOrElse("")
+val supabaseCle = providers.environmentVariable("SUPABASE_CLE_PUBLIQUE").getOrElse("")
 
 android {
     namespace = "bj.gunble.app"
@@ -21,6 +24,8 @@ android {
         versionCode = numero
         versionName = if (Regex("v\\d.*").matches(etiquette)) etiquette.drop(1) else "0.0.$numero"
         buildConfigField("String", "DEPOT_DONNEES", "\"$depotDonnees\"")
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_CLE", "\"$supabaseCle\"")
     }
     signingConfigs {
         if (cle != null) create("diffusion") {

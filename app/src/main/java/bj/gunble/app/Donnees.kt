@@ -11,6 +11,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 
 private val API = "https://cdn.jsdelivr.net/gh/${BuildConfig.DEPOT_DONNEES}@main/dist/v1"
 private val FICHIERS = listOf("dictionnaire.json", "a-collecter.json", "a-expliquer.json")
@@ -84,7 +85,17 @@ class Carnet(ctx: Context) {
     var nom = ""
     var region = ""
     var accord = false
+    var accordDemande = false
     var dernierEnvoi = ""
+
+    /** Identifiant anonyme et tiré au hasard de cette installation : une voix par téléphone. */
+    var appareil = UUID.randomUUID().toString()
+
+    /** Date de la dernière réponse partie automatiquement ; les suivantes restent à envoyer. */
+    var envoyeJusqua = ""
+
+    /** Réponses déjà envoyées puis annulées : à retirer de la base. */
+    val aRetirer = LinkedHashSet<String>()
     val reponses = LinkedHashMap<String, Reponse>()
 
     init {
@@ -93,7 +104,11 @@ class Carnet(ctx: Context) {
             nom = o.optString("nom")
             region = o.optString("region")
             accord = o.optBoolean("accord")
+            accordDemande = o.optBoolean("accord_demande")
             dernierEnvoi = o.optString("dernier_envoi")
+            o.optString("appareil").takeIf { it.isNotBlank() }?.let { appareil = it }
+            envoyeJusqua = o.optString("envoye_jusqua")
+            o.optJSONArray("a_retirer")?.let { r -> for (i in 0 until r.length()) aRetirer.add(r.getString(i)) }
             val a = o.getJSONArray("reponses")
             for (i in 0 until a.length()) a.getJSONObject(i).let { r ->
                 val x = Reponse(
@@ -108,14 +123,18 @@ class Carnet(ctx: Context) {
     fun clef(bloc: String, cle: String) = "$bloc|$cle"
     fun aRepondu(bloc: String, cle: String) = clef(bloc, cle) in reponses
 
+    /** Réponses pas encore parties. */
+    fun enAttente() = reponses.values.count { it.date > envoyeJusqua }
+
     fun enregistrer() {
         val a = JSONArray()
         for (r in reponses.values) a.put(
             JSONObject().put("bloc", r.bloc).put("cle", r.cle).put("mot", r.mot).put("verdict", r.verdict).put("sens", r.sens)
                 .put("gun", r.gun).put("exemple", r.exemple).put("note", r.note).put("date", r.date)
         )
-        val o = JSONObject().put("nom", nom).put("region", region).put("accord", accord)
-            .put("dernier_envoi", dernierEnvoi).put("reponses", a)
+        val o = JSONObject().put("nom", nom).put("region", region).put("accord", accord).put("accord_demande", accordDemande)
+            .put("dernier_envoi", dernierEnvoi).put("appareil", appareil).put("envoye_jusqua", envoyeJusqua)
+            .put("a_retirer", JSONArray(aRetirer.toList())).put("reponses", a)
         val tmp = File(fichier.path + ".tmp")
         tmp.writeText(o.toString())
         if (!tmp.renameTo(fichier)) fichier.writeText(o.toString())

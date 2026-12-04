@@ -36,6 +36,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -55,6 +56,7 @@ class Etat(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             dico = withContext(Dispatchers.IO) { depot.charger() }
             actualiser(silencieux = true)
+            envoyer()
         }
     }
 
@@ -72,14 +74,41 @@ class Etat(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Première réponse sans accord : on demande, une fois, la permission de partager. */
+    var demanderAccord by mutableStateOf(false)
+
     fun repondre(r: Reponse) {
         carnet.reponses[carnet.clef(r.bloc, r.cle)] = r
         sauver()
+        if (Serveur.actif && !carnet.accord && !carnet.accordDemande) demanderAccord = true
+        envoyer()
     }
 
     fun annuler(r: Reponse) {
-        carnet.reponses.remove(carnet.clef(r.bloc, r.cle))
+        val k = carnet.clef(r.bloc, r.cle)
+        carnet.reponses.remove(k)
+        if (r.date <= carnet.envoyeJusqua) carnet.aRetirer.add(k)
         sauver()
+        envoyer()
+    }
+
+    fun accepter(oui: Boolean) {
+        carnet.accord = oui
+        carnet.accordDemande = true
+        demanderAccord = false
+        sauver()
+        envoyer()
+    }
+
+    private var envoi: Job? = null
+
+    /** Envoi automatique, en silence : sans réseau, on réessaiera à la prochaine réponse ou au prochain lancement. */
+    fun envoyer() {
+        if (!Serveur.actif || envoi?.isActive == true) return
+        envoi = viewModelScope.launch {
+            val n = withContext(Dispatchers.IO) { runCatching { Serveur.synchroniser(carnet) }.getOrDefault(0) }
+            if (n > 0) tour++
+        }
     }
 
     fun sauver() {
@@ -140,7 +169,7 @@ fun Ecran(etat: Etat = viewModel()) {
         )
         Crossfade(vue, Modifier.weight(1f), animationSpec = tween(220), label = "page") { v ->
             if (dico != null) when (v) {
-                "accueil" -> Accueil(dico)
+                "accueil" -> Accueil(dico) { aller(Page.VERIFIER) }
                 "resultats" -> Resultats(etat, dico, texte, liste, { ouverte = it; aller(Page.DEFINITION) }) { aller(Page.AJOUTER) }
                 Page.VERIFIER.name -> Verifier(etat, dico)
                 Page.QUESTIONS.name -> Questions(etat, dico)
@@ -161,5 +190,6 @@ fun Ecran(etat: Etat = viewModel()) {
             else -> texte = ""
         }
     }
+    if (etat.demanderAccord) Accord(etat)
     Menu(page, menu, { menu = !menu; focus.clearFocus() }, ::aller)
 }

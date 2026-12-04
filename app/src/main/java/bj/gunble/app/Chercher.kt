@@ -67,14 +67,15 @@ fun Globe() = BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
 }
 
 @Composable
-fun Accueil(dico: Dictionnaire) = Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+fun Accueil(dico: Dictionnaire, participer: () -> Unit) = Box(Modifier.fillMaxSize().navigationBarsPadding()) {
     Column(Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = (MARGE + 8).u, bottom = 232.u), horizontalAlignment = Alignment.End) {
-        Dur("LE GUN, MOT À MOT", taille = 39.6, gras = true, couleur = Color.White.copy(alpha = 0.9f), alignement = TextAlign.End)
+        Dur("LE GUN DANS TA POCHE", taille = 39.6, gras = true, couleur = Color.White.copy(alpha = 0.9f), alignement = TextAlign.End)
         Dur(
-            "${nombre(dico.entrees.size)} mots, sans réseau.\nEn gun, français ou anglais,\nmême sans les tons.",
+            "${nombre(dico.entrees.size)} mots, même sans réseau.\nEt il grandit avec toi : chaque mot\nque tu vérifies le rend plus sûr.",
             Modifier.padding(top = 14.u), taille = 27, couleur = Color(0xFFCCCCCC).copy(alpha = 0.81f), alignement = TextAlign.End,
             interligne = 1.2.em,
         )
+        Bouton("Participer avec OFLIN", Modifier.padding(top = 26.u), Vert, action = participer)
     }
 }
 
