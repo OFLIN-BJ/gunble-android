@@ -22,10 +22,11 @@ class RecepteurTest {
         val c = LectureConfig.lire(json.readText())
         assertEquals(GUN, c.langues.first().code)
         assertTrue(c.langues.first().prete)
-        assertEquals(listOf(GUN), c.pretes.map { it.code })      // bariba et ditammari annoncés, pas encore publiés
-        assertTrue(c.langue("bba")!!.dossier == "bba")
+        assertEquals(GUN, c.pretes.first().code)
+        assertEquals("bba", c.langue("bba")!!.dossier)
+        assertEquals("a", Recherche.run { regles = c.langue("bba")!!.recherche; cleGun("ɑ") })   // ɑ de la Bible SIM = a
         assertTrue(Sceau.verifier(json.readBytes(), sceau.readText()))
-        val falsifie = json.readText().replace("\"prete\": false", "\"prete\": true").toByteArray()
+        val falsifie = json.readText().replace("\"Gun\"", "\"Gux\"").toByteArray()
         assertFalse(Sceau.verifier(falsifie, sceau.readText()))
         assertFalse(Sceau.verifier(json.readBytes(), "00"))
     }
