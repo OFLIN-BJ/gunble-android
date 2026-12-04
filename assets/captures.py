@@ -24,21 +24,23 @@ def photo(nom, attente=1.5):
     print("photo", nom, flush=True)
 
 
-def trouver(texte):
+def trouver(texte, dernier=False):
     for _ in range(4):
         sh("uiautomator dump /sdcard/ui.xml")
         xml = sh("cat /sdcard/ui.xml")
-        for noeud in re.findall(r"<node [^>]*>", xml):
-            if f'text="{texte}"' in noeud or f'content-desc="{texte}"' in noeud:
-                x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', noeud).groups())
-                return (x1 + x2) // 2, (y1 + y2) // 2
+        noeuds = [n for n in re.findall(r"<node [^>]*>", xml) if f'text="{texte}"' in n or f'content-desc="{texte}"' in n]
+        if noeuds:
+            # dernier : le résultat de la liste plutôt que le champ de recherche qui contient le même texte
+            noeud = noeuds[-1] if dernier else noeuds[0]
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', noeud).groups())
+            return (x1 + x2) // 2, (y1 + y2) // 2
         time.sleep(1)
     print("introuvable :", texte, flush=True)
     return None
 
 
-def toucher(texte):
-    p = trouver(texte)
+def toucher(texte, dernier=False):
+    p = trouver(texte, dernier)
     if p:
         sh(f"input tap {p[0]} {p[1]}")
         time.sleep(1.2)
@@ -84,7 +86,7 @@ def parcours(p, clavier):
     toucher("Rechercher un mot en gun, en français ou en anglais")
     sh("input text matin")
     sh("input keyevent 66")
-    toucher("matin")
+    toucher("matin", dernier=True)
     photo(f"{p}-9-definition", 2)
     toucher("Retour")
     toucher("Effacer")
@@ -106,7 +108,7 @@ def parcours(p, clavier):
     toucher("Proposer ce mot")
     toucher("Plus tard")      # l'émulateur ne partage rien avec la base
     photo(f"{p}-9d-mot-propose")
-    toucher("zzqahwe")
+    toucher("zzqahwe", dernier=True)
     photo(f"{p}-9d2-page-proposition")
     toucher("Retour")
     toucher("Effacer")
@@ -120,7 +122,7 @@ def parcours(p, clavier):
     sh("input text domo")
     sh("input keyevent 66")
     photo(f"{p}-9f-sans-definition", 2)
-    toucher("dɔmɔ")
+    toucher("dɔmɔ", dernier=True)
     photo(f"{p}-9g-fiche-sans-definition")
     toucher("Proposer une définition")
     photo(f"{p}-9h-proposer-definition")
