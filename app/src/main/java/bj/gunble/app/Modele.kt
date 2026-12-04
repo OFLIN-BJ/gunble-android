@@ -49,7 +49,13 @@ data class Dictionnaire(
     val aCollecter: List<ACollecter>,
     val aExpliquer: List<AExpliquer>,
     val communaute: Communaute = Communaute(emptyMap(), emptyList()),
+    val formes: List<Forme> = emptyList(),
 )
+
+/** Mot relevé dans la Bible gun 1923 ou les cantiques, encore sans définition (fichier formes.json). */
+data class Forme(val mot: String, val bible: Int, val cantiques: Int, val nomPropre: Boolean) {
+    val cle = Recherche.cleGun(mot)
+}
 
 /** Décision de la communauté OFLIN : en_cours, en_attente, propose, valide, relu, discute, refuse. */
 data class Vote(val etat: String, val pour: Int, val contre: Int)
@@ -130,6 +136,21 @@ object Recherche {
     /** Le mot n'a été trouvé que par son sens anglais : la liste montre alors aussi l'anglais. */
     fun parAnglais(e: Entree, texte: String): Boolean = score(e, cleGun(texte), cleFr(texte)) in listOf(2, 5, 8)
 
+    /** Mots sans définition : le gun seulement, mot exact, puis début, puis milieu ; les plus fréquents d'abord. */
+    fun chercherFormes(formes: List<Forme>, texte: String, max: Int = 20): List<Forme> {
+        val gun = cleGun(texte)
+        if (gun.isEmpty()) return emptyList()
+        return formes.mapNotNull { f ->
+            when {
+                f.cle == gun -> 0
+                f.cle.startsWith(gun) -> 1
+                gun.length >= 3 && gun in f.cle -> 2
+                else -> null
+            }?.let { it to f }
+        }.sortedWith(compareBy<Pair<Int, Forme>> { it.first }.thenByDescending { it.second.bible + it.second.cantiques })
+            .take(max).map { it.second }
+    }
+
     fun chercher(entrees: List<Entree>, texte: String, max: Int = 80): List<Entree> {
         val gun = cleGun(texte)
         val fr = cleFr(texte)
@@ -149,7 +170,7 @@ object Lecture {
     private fun exemples(o: JSONObject) = o.optJSONArray("exemples").objets()
         .map { Exemple(it.txt("gun"), it.txt("fr"), it.txt("source")) }
 
-    fun lire(meta: String, dico: String, collecter: String, expliquer: String): Dictionnaire {
+    fun lire(meta: String, dico: String, collecter: String, expliquer: String, formes: String? = null): Dictionnaire {
         val m = JSONObject(meta)
         val d = JSONObject(dico)
         val entrees = d.getJSONArray("entrees").objets().map { o ->
@@ -184,6 +205,9 @@ object Lecture {
             aCollecter = JSONArray(collecter).objets().map { ACollecter(it.getString("fr"), it.txt("en"), it.txt("domaine")) },
             aExpliquer = JSONArray(expliquer).objets().map { AExpliquer(it.getString("mot"), exemples(it)) },
             communaute = communaute,
+            formes = if (formes == null) emptyList() else JSONObject(formes).getJSONArray("formes").let { a ->
+                List(a.length()) { i -> a.getJSONArray(i).let { Forme(it.getString(0), it.optInt(1), it.optInt(2), it.optInt(3) == 1) } }
+            },
         )
     }
 }

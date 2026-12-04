@@ -100,6 +100,8 @@ fun Accueil(dico: Dictionnaire, participer: () -> Unit) = Box(Modifier.fillMaxSi
 @Composable
 fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListState, ouvrir: (String) -> Unit, proposer: () -> Unit) {
     val mots = remember(texte, dico) { Recherche.chercher(dico.entrees, texte) }
+    // mots de la Bible et des cantiques encore sans définition
+    val formes = remember(texte, dico) { Recherche.chercherFormes(dico.formes, texte) }
     val expressions = remember(texte, dico) {
         val g = Recherche.cleGun(texte)
         val f = Recherche.cleFr(texte)
@@ -115,7 +117,7 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
         (miens + dico.communaute.enAttente.map { Triple(it.cle, it.gun, it.fr) }).distinctBy { it.first }
             .filter { (_, gun, sens) -> g in Recherche.cleGun(gun) || f in Recherche.cleFr(sens) }
     }
-    val total = mots.size + expressions.size + ajouts.size
+    val total = mots.size + formes.size + expressions.size + ajouts.size
     val touches = LocalSoftwareKeyboardController.current
     LaunchedEffect(liste.isScrollInProgress) { if (liste.isScrollInProgress) touches?.hide() }
     val clavier = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
@@ -135,8 +137,12 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
                 val n = ajouts.size + i
                 Carte(n == 0, n == total - 1, e.mot, if (Recherche.parAnglais(e, texte)) e.resume + " · " + e.resumeEn else e.resume, etiquette(e), Modifier.clickable { ouvrir(e.id) })
             }
-            itemsIndexed(expressions, key = { _, x -> x.id }) { i, x ->
+            itemsIndexed(formes, key = { _, f -> "forme:" + f.mot }) { i, f ->
                 val n = ajouts.size + mots.size + i
+                Carte(n == 0, n == total - 1, f.mot, provenance(f), "sans définition" to Color(0xFF7A7A7A), Modifier.clickable { ouvrir(PREFIXE_FORME + f.mot) })
+            }
+            itemsIndexed(expressions, key = { _, x -> x.id }) { i, x ->
+                val n = ajouts.size + mots.size + formes.size + i
                 Carte(n == 0, n == total - 1, x.gun, x.fr, null, Modifier, x.motAMot.joinToString("  ") { (m, g) -> "$m « $g »" })
             }
             item {
@@ -149,6 +155,32 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
         OmbreHaute()
         OmbreBasse()
     }
+}
+
+const val PREFIXE_FORME = "forme:"
+
+/** « nom propre · 4 799 fois dans la Bible gun · 20 fois dans les cantiques » */
+fun provenance(f: Forme) = listOfNotNull(
+    if (f.nomPropre) "nom propre" else null,
+    if (f.bible > 0) "${nombre(f.bible)} fois dans la Bible gun" else null,
+    if (f.cantiques > 0) "${nombre(f.cantiques)} fois dans les cantiques" else null,
+).joinToString(" · ")
+
+/** Mot trouvé dans les textes, sans définition : on invite à en proposer une. */
+@Composable
+fun SansDefinition(f: Forme, proposer: () -> Unit) = Box(Modifier.fillMaxSize()) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = (MARGE + 12).u, end = MARGE.u, top = 28.u, bottom = 260.u),
+        verticalArrangement = Arrangement.spacedBy(10.u),
+    ) {
+        Mot(f.mot, taille = if (f.mot.length > 12) 52 else 71, gras = true, couleur = Color.White.copy(alpha = 0.81f))
+        Etiquette("sans définition", Color(0xFF7A7A7A), forme = RoundedCornerShape(50))
+        Dur(provenance(f), taille = 23, couleur = Doux)
+        Dur("Ce mot n'a pas encore de définition. Tu sais ce qu'il veut dire ?", Modifier.padding(top = 30.u), taille = 30)
+        Bouton("Proposer une définition", Modifier.padding(top = 12.u).fillMaxWidth(), Vert, action = proposer)
+    }
+    OmbreHaute()
+    OmbreBasse(190)
 }
 
 fun etiquette(e: Entree) = when {
