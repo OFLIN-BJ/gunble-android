@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 
@@ -345,36 +346,95 @@ private fun Carte(premier: Boolean, dernier: Boolean, titre: String, texte: Stri
 // --- Définition ------------------------------------------------------------------------------------------------------
 
 @Composable
-fun Definition(e: Entree, etat: Etat, dico: Dictionnaire) = Box(Modifier.fillMaxSize()) {
+fun Definition(e: Entree, etat: Etat, dico: Dictionnaire, revoir: () -> Unit) = Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = (MARGE + 12).u, end = MARGE.u, top = 28.u, bottom = 260.u),
         verticalArrangement = Arrangement.spacedBy(10.u),
     ) {
         Fiche(e)
-        Aime(etat, e, dico.communaute.mots[e.id]?.aime ?: 0)
+        val n = dico.communaute.mots[e.id]?.aime ?: 0
+        Aime(etat, e, n, revoir)
+        AutresPropositions(etat, e, dico.communaute.propositions[e.id].orEmpty(), n)
     }
     OmbreHaute()
     OmbreBasse(190)
 }
 
-/** J'aime : plus un sens est aimé, plus il est sûr (une voix pour, comptée chaque nuit). */
+/** Bouton rond de la fiche : J'aime, Revoir, et le J'aime d'une proposition. */
 @Composable
-private fun Aime(etat: Etat, e: Entree, n: Int) {
+private fun Pilule(texte: String, allume: Boolean, petit: Boolean = false, icone: Boolean = true, action: () -> Unit) = Row(
+    Modifier.clip(RoundedCornerShape(50)).background(if (allume) Orange else Gris).clickable(role = Role.Button, onClick = action)
+        .padding(start = (if (petit) 18 else 26).u, end = (if (petit) 22 else 30).u, top = (if (petit) 9 else 14).u, bottom = (if (petit) 9 else 14).u),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u),
+) {
+    if (icone) Icon(painterResource(R.drawable.ic_aime), null, Modifier.size((if (petit) 24 else 34).u), tint = Color.White)
+    Dur(texte, Modifier.recentre(if (petit) 21 else 27), taille = if (petit) 21 else 27, couleur = Color.White)
+}
+
+/**
+ * J'aime : plus un sens est aimé, plus il est sûr (une voix pour, comptée chaque nuit).
+ * Revoir : proposer une autre définition ou un exemple ; la proposition la plus aimée finit par passer devant.
+ */
+@Composable
+private fun Aime(etat: Etat, e: Entree, n: Int, revoir: () -> Unit) {
     val c = etat.carnet
     val aime = remember(etat.tour, e.id) { c.reponses[c.clef("aime", e.id)] }
-    Row(Modifier.padding(top = 26.u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.u)) {
-        Row(
-            Modifier.clip(RoundedCornerShape(50)).background(if (aime != null) Orange else Gris)
-                .clickable { if (aime != null) etat.annuler(aime) else etat.repondre(Reponse("aime", e.id, e.mot, "juste")) }
-                .padding(start = 26.u, end = 30.u, top = 14.u, bottom = 14.u),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u),
-        ) {
-            Icon(painterResource(R.drawable.ic_aime), null, Modifier.size(34.u), tint = Color.White)
-            Dur(if (aime != null) "Tu aimes" else "J'aime", Modifier.recentre(27), taille = 27, couleur = Color.White)
+    Row(Modifier.padding(top = 26.u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.u)) {
+        Pilule(if (aime != null) "Tu aimes" else "J'aime", aime != null) {
+            if (aime != null) etat.annuler(aime) else etat.repondre(Reponse("aime", e.id, e.mot, "juste"))
         }
-        if (n > 0) Dur(if (n == 1) "1 personne aime ce sens" else "${nombre(n)} personnes aiment ce sens", taille = 22, couleur = Doux)
+        Pilule("Revoir", false, icone = false, action = revoir)
+    }
+    if (n > 0) Dur(if (n == 1) "1 personne aime ce sens" else "${nombre(n)} personnes aiment ce sens", taille = 22, couleur = Doux)
+}
+
+/** Les autres définitions et exemples proposés pour ce mot, les plus aimés d'abord, chacun daté. */
+@Composable
+private fun AutresPropositions(etat: Etat, e: Entree, props: List<Proposition>, actuel: Int) {
+    val c = etat.carnet
+    val miennes = remember(etat.tour, e.id, props) {
+        val comptees = props.map { Recherche.cleFr(it.sens) to Recherche.cleGun(it.exemple) }.toSet()
+        c.reponses.values.filter {
+            it.bloc == "revoir" && it.langue == etat.langue.code && it.cle.startsWith(e.id + "~") &&
+                (Recherche.cleFr(it.sens) to Recherche.cleGun(it.exemple)) !in comptees
+        }.sortedBy { it.date }
+    }
+    if (props.isEmpty() && miennes.isEmpty()) return
+    Dur("Propositions de la communauté", Modifier.padding(top = 30.u), taille = 22, couleur = Doux)
+    Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
+        val tout = props.size + miennes.size
+        props.forEachIndexed { i, p ->
+            val cle = "${e.id}#${p.id}"
+            val aime = remember(etat.tour, cle) { c.reponses[c.clef("aime", cle)] }
+            val plusAimee = i == 0 && p.sens.isNotEmpty() && p.aime > actuel
+            CartePropo(i == 0, i == tout - 1, p.sens, p.exemple, p.traduction,
+                listOfNotNull(p.par.ifEmpty { "un locuteur" }, p.date, if (plusAimee) "la plus aimée" else null).joinToString(" · ")) {
+                Pilule(if (aime != null) "Tu aimes · ${p.aime}" else "J'aime · ${p.aime}", aime != null, petit = true) {
+                    if (aime != null) etat.annuler(aime) else etat.repondre(Reponse("aime", cle, e.mot, "juste"))
+                }
+            }
+        }
+        miennes.forEachIndexed { j, r ->
+            val i = props.size + j
+            CartePropo(i == 0, i == tout - 1, r.sens, r.exemple, r.note, "ta proposition · comptée chaque nuit") {
+                Pilule("Retirer", false, petit = true, icone = false) { etat.annuler(r) }
+            }
+        }
     }
 }
+
+@Composable
+private fun CartePropo(premier: Boolean, dernier: Boolean, sens: String, exemple: String, traduction: String, note: String, bouton: @Composable () -> Unit) =
+    Column(
+        Modifier.fillMaxWidth().clip(formeItem(premier, dernier)).background(Gris).padding(start = 22.u, end = 22.u, top = 16.u, bottom = 16.u),
+        verticalArrangement = Arrangement.spacedBy(6.u),
+    ) {
+        if (sens.isNotEmpty()) Mot(sens, taille = 30)
+        if (exemple.isNotEmpty()) Mot(exemple, taille = 25)
+        if (traduction.isNotEmpty()) Mot(traduction, taille = 22, couleur = Doux)
+        Dur(note, taille = 19, couleur = Pale)
+        Box(Modifier.padding(top = 6.u)) { bouton() }
+    }
 
 @Composable
 fun Fiche(e: Entree) {
@@ -403,6 +463,13 @@ fun Fiche(e: Entree) {
             if (s.en.isNotEmpty()) Mot(s.en, taille = 24, couleur = Doux)
             s.exemples.forEachIndexed { j, x -> Citation(x, j == 0, j == s.exemples.lastIndex) }
         }
+    }
+    e.revu?.let { r ->
+        Dur(
+            "Définition revue par la communauté" + (if (r.date.isNotEmpty()) " le ${r.date}" else "") + " (${nombre(r.aime)} j'aime)" +
+                (if (r.avant.isNotEmpty()) ". Avant : « ${r.avant} »" else ""),
+            taille = 21, couleur = Pale,
+        )
     }
     if (e.variantes.isNotEmpty()) {
         Dur("Autres graphies", Modifier.padding(top = 12.u), taille = 22, couleur = Doux)

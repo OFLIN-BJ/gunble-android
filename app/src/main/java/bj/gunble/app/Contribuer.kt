@@ -182,6 +182,38 @@ fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
     }
 }
 
+// --- Revoir : une autre définition, un exemple ------------------------------------------------------------------
+
+/**
+ * Depuis une fiche : proposer une autre définition, un exemple, ou les deux. Chaque proposition est une ligne datée
+ * (aucune n'en écrase une autre) ; les autres l'aiment ou non, et la plus aimée passe devant la définition actuelle.
+ */
+@Composable
+fun Revoir(etat: Etat, e: Entree, fini: () -> Unit) = Defilante {
+    var sens by rememberSaveable(e.id) { mutableStateOf("") }
+    var exemple by remember(e.id) { mutableStateOf(TextFieldValue("")) }
+    var traduction by rememberSaveable(e.id) { mutableStateOf("") }
+    Dur("Revoir…", taille = 22, couleur = Doux)
+    Mot(e.mot, taille = if (e.mot.length > 12) 52 else 71, gras = true, couleur = Color.White.copy(alpha = 0.81f))
+    if (e.resume.isNotEmpty()) Mot("Aujourd'hui : " + e.resume, taille = 25, couleur = Doux)
+    Dur(
+        "Propose une autre définition, un exemple, ou les deux. Plus une proposition est aimée, plus elle compte : " +
+            "la plus aimée passe devant. Toutes restent visibles et datées.",
+        taille = 23, couleur = Doux,
+    )
+    ChampTexte(sens, { sens = it }, "Une autre définition en français (facultatif)")
+    ChampGun(exemple, { exemple = it }, "Un exemple en ${etat.langue.mot} (facultatif)", 2)
+    ChampTexte(traduction, { traduction = it }, "Sa traduction en français (facultatif)")
+    Bouton("Envoyer ma proposition", Modifier.fillMaxWidth(), Vert, actif = sens.isNotBlank() || exemple.text.isNotBlank()) {
+        // une clé par proposition : <id du mot>~<horodatage>
+        etat.repondre(
+            Reponse("revoir", "${e.id}~${System.currentTimeMillis().toString(36)}", e.mot, "propose",
+                sens = sens.trim(), exemple = exemple.text.trim(), note = traduction.trim()),
+        )
+        fini()
+    }
+}
+
 // --- Profil : identité, envoi, réponses ------------------------------------------------------------------------
 
 @Composable
@@ -296,7 +328,7 @@ private fun ColumnScope.ListeReponses(etat: Etat, reponses: List<Reponse>, suivi
                     Column(Modifier.weight(1f)) {
                         Mot(r.mot, taille = 28, gras = true, lignes = 1)
                         Mot(
-                            listOf(if (r.bloc == "aime") "j'aime" else r.verdict.replace('_', ' '), suivi(r) ?: "", r.gun, r.sens, r.exemple, r.note)
+                            listOf(if (r.bloc == "aime") "j'aime" else if (r.bloc == "revoir") "revoir" else r.verdict.replace('_', ' '), suivi(r) ?: "", r.gun, r.sens, r.exemple, r.note)
                                 .filter { it.isNotBlank() }.distinct().joinToString(" · "),
                             taille = 21, couleur = Doux, lignes = 2,
                         )
