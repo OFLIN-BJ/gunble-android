@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -68,7 +71,20 @@ fun Globe() = BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
 
 @Composable
 fun Accueil(dico: Dictionnaire, participer: () -> Unit) = Box(Modifier.fillMaxSize().navigationBarsPadding()) {
-    Column(Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = (MARGE + 8).u, bottom = 232.u), horizontalAlignment = Alignment.End) {
+    Column(
+        Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = (MARGE + 8).u, bottom = 232.u)
+            // voile sombre derrière le texte : sur les petits écrans, l'accroche passe sur le globe
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent),
+                        center = Offset(size.width * 0.6f, size.height * 0.5f), radius = size.maxDimension * 0.75f,
+                    ),
+                    topLeft = Offset(-size.width * 0.2f, -size.height * 0.3f), size = Size(size.width * 1.4f, size.height * 1.6f),
+                )
+            },
+        horizontalAlignment = Alignment.End,
+    ) {
         Dur("LE GUN DANS TA POCHE", taille = 39.6, gras = true, couleur = Color.White.copy(alpha = 0.9f), alignement = TextAlign.End)
         Dur(
             "${nombre(dico.entrees.size)} mots, même sans réseau.\nEt il grandit avec toi : chaque mot\nque tu vérifies le rend plus sûr.",
