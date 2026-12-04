@@ -73,7 +73,9 @@ fun Globe() = BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
 }
 
 @Composable
-fun Accueil(dico: Dictionnaire, participer: () -> Unit) = Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+fun Accueil(etat: Etat, dico: Dictionnaire, agir: (Action) -> Unit, participer: () -> Unit) = Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+    val langue = etat.langue
+    Annonces(etat, "accueil", agir, Modifier.align(Alignment.TopCenter).padding(start = MARGE.u, end = MARGE.u, top = 20.u))
     Column(
         Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = (MARGE + 8).u, bottom = 150.u)
             // voile sombre derrière le texte : sur les petits écrans, l'accroche passe sur le globe
@@ -88,14 +90,28 @@ fun Accueil(dico: Dictionnaire, participer: () -> Unit) = Box(Modifier.fillMaxSi
             },
         horizontalAlignment = Alignment.End,
     ) {
-        Dur("LE GUN DANS TA POCHE", taille = 39.6, gras = true, couleur = Color.White.copy(alpha = 0.9f), alignement = TextAlign.End)
+        // plusieurs langues publiées : on choisit ici (la liste vient d'app.json, sans nouvel APK)
+        if (etat.config.pretes.size > 1) Column(Modifier.padding(bottom = 26.u)) { SelecteurLangue(etat) }
+        if (etat.avisLangue.isNotEmpty()) Dur(etat.avisLangue, Modifier.padding(bottom = 14.u), taille = 22, couleur = Doux, alignement = TextAlign.End)
         Dur(
-            "${nombre(dico.entrees.size + dico.formes.size)} mots, même sans réseau.\n" +
-                "${nombre(dico.formes.size)} attendent encore leur sens :\nchaque réponse rend Gunble plus sûr.",
+            langue.accroche.ifBlank { "LE ${langue.nom.uppercase()} DANS TA POCHE" },
+            taille = 39.6, gras = true, couleur = Color.White.copy(alpha = 0.9f), alignement = TextAlign.End,
+        )
+        val sans = dico.formes.size
+        Dur(
+            etat.config.texte(
+                "accueil.texte",
+                "{mots} mots, même sans réseau.\n" +
+                    (if (sans > 0) "{sans_definition} attendent encore leur sens :\n" else "") + "chaque réponse rend Gunble plus sûr.",
+                mapOf("mots" to nombre(dico.entrees.size + sans), "sans_definition" to nombre(sans), "langue" to langue.mot),
+            ),
             Modifier.padding(top = 14.u), taille = 27, couleur = Color(0xFFCCCCCC).copy(alpha = 0.81f), alignement = TextAlign.End,
             interligne = 1.2.em,
         )
-        Bouton("Participer avec OFLIN", Modifier.padding(top = 26.u), Vert, action = participer)
+        Bouton(etat.config.texte("accueil.bouton", "Participer avec OFLIN"), Modifier.padding(top = 26.u), Vert, action = participer)
+        etat.config.emplacements["accueil"]?.takeIf { it.isNotEmpty() }?.let {
+            Column(Modifier.padding(top = 16.u), Arrangement.spacedBy(12.u), Alignment.End) { Briques(it, dico, agir, aDroite = true) }
+        }
     }
 }
 
@@ -104,7 +120,7 @@ fun Accueil(dico: Dictionnaire, participer: () -> Unit) = Box(Modifier.fillMaxSi
 /** Mots nouveaux pas encore dans le dictionnaire : ceux des autres (en attente ou discutés) et les miens. */
 fun propositionsOuvertes(etat: Etat, dico: Dictionnaire): List<Nouveau> {
     val admis = dico.communaute.admis
-    val miens = etat.carnet.reponses.values.filter { it.bloc == "ajouts" && it.verdict == "propose" && it.cle !in admis }
+    val miens = etat.carnet.reponsesIci().filter { it.bloc == "ajouts" && it.verdict == "propose" && it.cle !in admis }
         .map { Nouveau(it.cle, "", it.gun, it.sens, it.exemple, Vote("en_attente", 1, 0), it.date.take(10), etat.carnet.nom.trim()) }
     return (dico.communaute.ouverts + miens).distinctBy { it.cle }
 }
@@ -278,7 +294,7 @@ const val PREFIXE_FORME = "forme:"
 /** « nom propre · 4 799 fois dans la Bible gun · 20 fois dans les cantiques » */
 fun provenance(f: Forme) = listOfNotNull(
     if (f.nomPropre) "nom propre" else null,
-    if (f.bible > 0) "${nombre(f.bible)} fois dans la Bible gun" else null,
+    if (f.bible > 0) "${nombre(f.bible)} fois dans la Bible" else null,
     if (f.cantiques > 0) "${nombre(f.cantiques)} fois dans les cantiques" else null,
 ).joinToString(" · ")
 
@@ -362,7 +378,12 @@ private fun Aime(etat: Etat, e: Entree, n: Int) {
 
 @Composable
 fun Fiche(e: Entree) {
-    Mot(e.mot, taille = if (e.mot.length > 12) 52 else 71, gras = true, couleur = Color.White.copy(alpha = 0.81f))
+    if (e.audio.isEmpty()) Mot(e.mot, taille = if (e.mot.length > 12) 52 else 71, gras = true, couleur = Color.White.copy(alpha = 0.81f))
+    else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.u)) {
+        Mot(e.mot, Modifier.weight(1f, fill = false), taille = if (e.mot.length > 12) 52 else 71, gras = true, couleur = Color.White.copy(alpha = 0.81f))
+        // une voix par locuteur enregistré
+        e.audio.take(3).forEachIndexed { i, a -> BoutonSon(a, if (e.audio.size > 1) "Écouter, voix ${i + 1}" else "Écouter « ${e.mot} »", 72) }
+    }
     etiquette(e).let { (nom, couleur) ->
         Etiquette(nom, couleur, forme = RoundedCornerShape(50))
     }
@@ -394,7 +415,11 @@ fun Citation(x: Exemple, premier: Boolean, dernier: Boolean) = Column(
     Modifier.fillMaxWidth().clip(formeItem(premier, dernier)).background(Gris).padding(start = 22.u, end = 36.u, top = 16.u, bottom = 16.u),
     verticalArrangement = Arrangement.spacedBy(4.u),
 ) {
-    Mot(x.gun, taille = 27)
+    if (x.audio.isEmpty()) Mot(x.gun, taille = 27)
+    else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.u)) {
+        Mot(x.gun, Modifier.weight(1f), taille = 27)
+        BoutonSon(x.audio, "Écouter la phrase", 56)
+    }
     if (x.fr.isNotEmpty()) Mot(x.fr, taille = 23, couleur = Doux)
     if (x.source.isNotEmpty()) Mot(x.source, taille = 19, couleur = Pale)
 }

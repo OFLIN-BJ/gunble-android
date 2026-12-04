@@ -4,7 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Normalizer
 
-data class Exemple(val gun: String, val fr: String, val source: String)
+/** `audio` : lien https, ou chemin publié avec le dictionnaire (dist/v1/…) ; vide tant qu'il n'y a pas d'enregistrement. */
+data class Exemple(val gun: String, val fr: String, val source: String, val audio: String = "")
 data class Sens(val fr: String, val en: String, val domaine: String, val exemples: List<Exemple>)
 
 data class Entree(
@@ -19,6 +20,7 @@ data class Entree(
     val reluPar: List<String>,
     val confirme: Boolean,
     val discute: Boolean = false,      // contesté par au moins deux locuteurs
+    val audio: List<String> = emptyList(),   // voix qui disent le mot (liens https ou chemins de dist/v1)
 ) {
     val nomPropre get() = categorie == "nom_propre"
     val relue get() = statut == "review" || statut == "validated"
@@ -119,10 +121,12 @@ object Recherche {
     private fun sansAccents(s: String) =
         marques.replace(Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD), "")
 
-    /** « Ohù », « oxu » et « ohu » se cherchent pareil ; ɛ = e, ɔ = o ; graphie du Bénin x = h. */
-    fun cleGun(s: String): String = sansAccents(s)
-        .replace('ɛ', 'e').replace('ɔ', 'o').replace('ɖ', 'd').replace('ŋ', 'n').replace('x', 'h')
-        .replace("'", "").replace("’", "").trim()
+/** Lettres confondues dans la recherche, propres à la langue choisie (app.json) ; celles du gun par défaut. */
+    @Volatile
+    var regles: List<Pair<String, String>> = RECHERCHE_GUN
+
+    /** Gun : « Ohù », « oxu » et « ohu » se cherchent pareil ; ɛ = e, ɔ = o ; graphie du Bénin x = h. */
+    fun cleGun(s: String): String = regles.fold(sansAccents(s)) { r, (a, b) -> r.replace(a, b) }.trim()
 
     fun cleFr(s: String): String = espaces.replace(sansAccents(s).replace("œ", "oe").replace('’', '\''), " ").trim()
 
@@ -177,7 +181,14 @@ object Lecture {
     private fun JSONObject.txt(k: String): String = if (isNull(k)) "" else optString(k, "")
 
     private fun exemples(o: JSONObject) = o.optJSONArray("exemples").objets()
-        .map { Exemple(it.txt("gun"), it.txt("fr"), it.txt("source")) }
+        .map { Exemple(it.txt("gun"), it.txt("fr"), it.txt("source"), audios(it).firstOrNull() ?: "") }
+
+    /** « audio » : un lien, une liste de liens, ou une liste d'objets {"url": …}. */
+    private fun audios(o: JSONObject): List<String> {
+        if (o.isNull("audio")) return emptyList()
+        val a = o.optJSONArray("audio") ?: return listOf(o.txt("audio")).filter { it.isNotBlank() }
+        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.txt("url") ?: a.optString(i) }.filter { it.isNotBlank() }
+    }
 
     fun lire(meta: String, dico: String, collecter: String, expliquer: String, formes: String? = null): Dictionnaire {
         val m = JSONObject(meta)
@@ -188,7 +199,7 @@ object Lecture {
                 sens = o.getJSONArray("sens").objets().map { Sens(it.txt("fr"), it.txt("en"), it.txt("domaine"), exemples(it)) },
                 frequence = o.optInt("frequence"), variantes = o.optJSONArray("variantes").textes(),
                 prononciation = o.txt("prononciation"), reluPar = o.optJSONArray("relu_par").textes(),
-                confirme = o.optJSONArray("confirme_par") != null, discute = o.optBoolean("discute"),
+                confirme = o.optJSONArray("confirme_par") != null, discute = o.optBoolean("discute"), audio = audios(o),
             )
         }
         val c = d.optJSONObject("communaute")
