@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.lerp
 
 enum class Page(val titre: String) {
     RECHERCHE(""), DEFINITION(""), VERIFIER("Vérifier"), QUESTIONS("Questions"), PROFIL("Profil"), REGLAGES("Réglages"),
-    AJOUTER("Nouveau mot")
+    AJOUTER("Nouveau mot"), RECUE("")
 }
 
 // --- En-tête : logo, profil, barre de recherche ----------------------------------------------------------------
@@ -80,6 +80,7 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
     val court = page == Page.DEFINITION
     val debut by animateDpAsState(if (court) 372.u else MARGE.u, tween(320), label = "barre")
     val clavier = LocalSoftwareKeyboardController.current
+    val langue = LocalLangue.current
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 16.u)) {
         Row(
             Modifier.fillMaxWidth().padding(start = MARGE.u, end = (MARGE - 2).u).height(66.u),
@@ -111,7 +112,7 @@ fun Entete(page: Page, texte: String, change: (String) -> Unit, accueil: () -> U
             } else Row(barre.padding(start = 36.u, end = 6.u), verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(
                     texte, change,
-                    Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Rechercher un mot en gun, en français ou en anglais" },
+                    Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Rechercher un mot en ${langue.mot}, en français ou en anglais" },
                     singleLine = true, textStyle = styleChamp(31), cursorBrush = SolidColor(Color.White),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Search,
@@ -180,7 +181,7 @@ private val ICONES = listOf(
 
 /** Fermé : gros, collé au bord, fondu dans le noir à gauche. Ouvert : plus petit, sans ombre, icônes en arc autour. */
 @Composable
-fun Menu(page: Page, ouvert: Boolean, bascule: () -> Unit, va: (Page) -> Unit) {
+fun Menu(page: Page, ouvert: Boolean, bascule: () -> Unit, va: (Page) -> Unit, titre: String = page.titre) {
     val p by animateFloatAsState(if (ouvert) 1f else 0f, spring<Float>(0.72f, Spring.StiffnessMediumLow), label = "menu")
     val traces = remember { TRACE_G.map { PathParser().parsePathString(it).toPath() } }
     val barre = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -188,7 +189,7 @@ fun Menu(page: Page, ouvert: Boolean, bascule: () -> Unit, va: (Page) -> Unit) {
         if (ouvert) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = bascule))
         val milieu = maxHeight - barre - 154.u
         // titre de la page, juste sous le G
-        Crossfade(page.titre, Modifier.offset(MARGE.u, milieu + 110.u), label = "titre") {
+        Crossfade(titre, Modifier.offset(MARGE.u, milieu + 110.u), label = "titre") {
             if (it.isNotEmpty()) Dur(it, taille = 40, gras = true, interligne = 1.2.em, lignes = 1)
         }
         val l = lerp(92.u, 59.6.u, p)

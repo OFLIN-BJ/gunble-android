@@ -30,7 +30,7 @@ object Serveur {
             if (lot.isEmpty()) return total
             val a = JSONArray()
             for (r in lot) a.put(
-                JSONObject().put("bloc", r.bloc).put("cle", r.cle).put("mot", r.mot).put("verdict", r.verdict).put("sens", r.sens)
+                JSONObject().put("bloc", r.bloc).put("cle", r.cleEnvoyee).put("mot", r.mot).put("verdict", r.verdict).put("sens", r.sens)
                     .put("gun", r.gun).put("exemple", r.exemple).put("note", r.note).put("date", r.date)
             )
             appeler(

@@ -228,7 +228,6 @@ fun ChampFiltre(valeur: String, change: (String) -> Unit, titre: String) = Basic
     },
 )
 
-private val LETTRES = listOf("ɛ", "ɔ", "ɖ", "ẹ", "ọ", "ŋ")
 private val TONS = listOf("á" to "́", "à" to "̀", "â" to "̂", "ã" to "̃")
 
 @Composable
@@ -245,7 +244,8 @@ fun ChampGun(valeur: TextFieldValue, change: (TextFieldValue) -> Unit, titre: St
             valeur, change, Modifier.fillMaxWidth().semantics { contentDescription = titre }, textStyle = styleChamp(30),
             cursorBrush = SolidColor(Color.White), singleLine = lignes == 1, minLines = lignes, decorationBox = { CadreChamp(formeBloc(bas = false), it) },
         )
-        val rangs = (LETTRES.map { it to it } + TONS).chunked(5)
+        // lettres de la langue choisie (app.json), puis les tons
+        val rangs = (LocalLangue.current.lettres.map { it to it } + TONS).chunked(5)
         rangs.forEachIndexed { i, rang ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
                 rang.forEachIndexed { j, (vu, t) ->

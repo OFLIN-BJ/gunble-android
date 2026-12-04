@@ -24,21 +24,23 @@ def photo(nom, attente=1.5):
     print("photo", nom, flush=True)
 
 
-def trouver(texte):
+def trouver(texte, dernier=False):
     for _ in range(4):
         sh("uiautomator dump /sdcard/ui.xml")
         xml = sh("cat /sdcard/ui.xml")
-        for noeud in re.findall(r"<node [^>]*>", xml):
-            if f'text="{texte}"' in noeud or f'content-desc="{texte}"' in noeud:
-                x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', noeud).groups())
-                return (x1 + x2) // 2, (y1 + y2) // 2
+        noeuds = [n for n in re.findall(r"<node [^>]*>", xml) if f'text="{texte}"' in n or f'content-desc="{texte}"' in n]
+        if noeuds:
+            # dernier : le résultat de la liste plutôt que le champ de recherche qui contient le même texte
+            noeud = noeuds[-1] if dernier else noeuds[0]
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', noeud).groups())
+            return (x1 + x2) // 2, (y1 + y2) // 2
         time.sleep(1)
     print("introuvable :", texte, flush=True)
     return None
 
 
-def toucher(texte):
-    p = trouver(texte)
+def toucher(texte, dernier=False):
+    p = trouver(texte, dernier)
     if p:
         sh(f"input tap {p[0]} {p[1]}")
         time.sleep(1.2)
@@ -79,7 +81,16 @@ def parcours(p, clavier):
     photo(f"{p}-8-fin-de-liste", 2)
     for _ in range(8):
         sh(f"input swipe {l // 2} {int(h * .35)} {l // 2} {int(h * .85)} 120")
-    toucher("matin")
+    # une définition, avec son bouton J'aime
+    toucher("Effacer")
+    toucher("Rechercher un mot en gun, en français ou en anglais")
+    sh("input text matin")
+    sh("input keyevent 66")
+    time.sleep(1)
+    # faire défiler un peu ferme le clavier (sa barre de suggestions contient aussi « matin »)
+    sh(f"input swipe {l // 2} {int(h * .6)} {l // 2} {int(h * .55)} 200")
+    time.sleep(1)
+    toucher("matin", dernier=True)
     photo(f"{p}-9-definition", 2)
     toucher("Retour")
     toucher("Effacer")
@@ -89,6 +100,7 @@ def parcours(p, clavier):
     photo(f"{p}-9b-mot-absent", 2)
     toucher("Ajouter ce mot")
     photo(f"{p}-9c-nouveau-mot")
+    toucher("gun")
     p2 = trouver("Son sens en français")
     if p2:
         sh(f"input tap {p2[0]} {p2[1] + 90}")
@@ -98,7 +110,11 @@ def parcours(p, clavier):
     for _ in range(3):
         sh(f"input swipe {l // 2} {int(h * .5)} {l // 2} {int(h * .15)} 300")
     toucher("Proposer ce mot")
+    toucher("Plus tard")      # l'émulateur ne partage rien avec la base
     photo(f"{p}-9d-mot-propose")
+    toucher("zzqahwe", dernier=True)
+    photo(f"{p}-9d2-page-proposition")
+    toucher("Retour")
     toucher("Effacer")
     toucher("Rechercher un mot en gun, en français ou en anglais")
     sh("input text sea")
@@ -110,7 +126,7 @@ def parcours(p, clavier):
     sh("input text domo")
     sh("input keyevent 66")
     photo(f"{p}-9f-sans-definition", 2)
-    toucher("dɔmɔ")
+    toucher("dɔmɔ", dernier=True)
     photo(f"{p}-9g-fiche-sans-definition")
     toucher("Proposer une définition")
     photo(f"{p}-9h-proposer-definition")

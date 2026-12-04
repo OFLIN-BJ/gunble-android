@@ -44,7 +44,7 @@ private const val CONTACT = "julestodjinou1@gmail.com"
 
 /** Page qui défile sous l'ombre du bas. */
 @Composable
-private fun Defilante(actions: (@Composable BoxScope.() -> Unit)? = null, contenu: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
+fun Defilante(actions: (@Composable BoxScope.() -> Unit)? = null, contenu: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
             .padding(start = MARGE.u, end = MARGE.u, top = 28.u, bottom = 270.u),
@@ -115,7 +115,7 @@ fun Verifier(etat: Etat, dico: Dictionnaire) {
             Fiche(e)
             if (mode.isNotEmpty()) {
                 ChampTexte(sens, { sens = it }, if (mode == "faux") "Le bon sens, si tu le connais" else "Le sens juste")
-                ChampGun(exemple, { exemple = it }, "Une phrase en gun (facultatif)", 2)
+                ChampGun(exemple, { exemple = it }, "Une phrase en ${etat.langue.mot} (facultatif)", 2)
                 ChampTexte(note, { note = it }, "Ton, autre forme, région… (facultatif)")
                 Row(horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
                     Bouton("Annuler", Modifier.weight(1f), Gris, formeBloc(true, true, true, false)) { mode = "" }
@@ -132,7 +132,7 @@ fun Verifier(etat: Etat, dico: Dictionnaire) {
 fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
     var expliquer by rememberSaveable { mutableStateOf(true) }
     var saut by rememberSaveable { mutableIntStateOf(0) }
-    Choix(listOf("Expliquer", "Dire en gun"), if (expliquer) 0 else 1) { expliquer = it == 0; saut = 0 }
+    Choix(listOf("Expliquer", "Dire en ${etat.langue.mot}"), if (expliquer) 0 else 1) { expliquer = it == 0; saut = 0 }
     if (expliquer) {
         val file = remember(dico, etat.tour) { dico.aExpliquer.filter { !etat.carnet.aRepondu("explications", it.mot) } }
         if (file.isEmpty()) {
@@ -154,7 +154,7 @@ fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
             Bouton("Enregistrer", Modifier.fillMaxWidth(), Vert, formeBloc(bas = false), actif = sens.isNotBlank()) { repondre("propose") }
             Row(horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
                 Bouton("Je ne sais pas", Modifier.weight(1f), GrisClair, formeBloc(false, false)) { repondre("sais_pas") }
-                Bouton("Pas du gun", Modifier.weight(1f), Orange, formeBloc(false, false)) { repondre("pas_gun") }
+                Bouton("Pas du ${etat.langue.mot}", Modifier.weight(1f), Orange, formeBloc(false, false)) { repondre("pas_gun") }
             }
             Bouton("Passer", Modifier.fillMaxWidth(), Gris, formeBloc(haut = false)) { saut = (saut + 1) % file.size }
         }
@@ -167,9 +167,9 @@ fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
         val w = file[saut % file.size]
         var gun by remember(w.fr) { mutableStateOf(TextFieldValue("")) }
         var exemple by remember(w.fr) { mutableStateOf(TextFieldValue("")) }
-        Dur("Comment dit-on en gun… (${nombre(file.size)} restants)", taille = 22, couleur = Doux)
+        Dur("Comment dit-on en ${etat.langue.mot}… (${nombre(file.size)} restants)", taille = 22, couleur = Doux)
         Mot(w.fr, taille = if (w.fr.length > 12) 52 else 66, gras = true, couleur = Color.White.copy(alpha = 0.81f))
-        ChampGun(gun, { gun = it }, "Le mot en gun")
+        ChampGun(gun, { gun = it }, "Le mot en ${etat.langue.mot}")
         ChampGun(exemple, { exemple = it }, "Une phrase (facultatif)", 2)
         fun repondre(v: String) = etat.repondre(Reponse("collecte", w.fr, w.fr, v, gun = gun.text.trim(), exemple = exemple.text.trim()))
         Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
@@ -185,12 +185,13 @@ fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
 // --- Profil : identité, envoi, réponses ------------------------------------------------------------------------
 
 @Composable
-fun Profil(etat: Etat, dico: Dictionnaire) = Defilante {
+fun Profil(etat: Etat, dico: Dictionnaire, agir: (Action) -> Unit = {}) = Defilante {
+    Annonces(etat, "profil", agir)
     val c = etat.carnet
     var nom by remember { mutableStateOf(c.nom) }
     var region by remember { mutableStateOf(c.region) }
     var accord by remember { mutableStateOf(c.accord) }
-    val reponses = remember(etat.tour) { c.reponses.values.sortedByDescending { it.date } }
+    val reponses = remember(etat.tour) { c.reponsesIci().sortedByDescending { it.date } }
     fun noter() {
         c.nom = nom
         c.region = region
@@ -236,6 +237,7 @@ fun Profil(etat: Etat, dico: Dictionnaire) = Defilante {
     if (!Serveur.actif) EnvoiManuel(etat, reponses, nom, accord)
     else if (accord && attente > 0) Bouton("Envoyer maintenant", Modifier.fillMaxWidth(), Vert) { etat.envoyer() }
     if (reponses.isNotEmpty()) ListeReponses(etat, reponses) { r -> if (Serveur.actif) suivis[c.clef(r.bloc, r.cle)] else null }
+    etat.config.emplacements["profil"]?.let { Briques(it, dico, agir) }
 }
 
 /** Sans base configurée : le fichier part par WhatsApp, l'e-mail… */
@@ -294,7 +296,7 @@ private fun ColumnScope.ListeReponses(etat: Etat, reponses: List<Reponse>, suivi
                     Column(Modifier.weight(1f)) {
                         Mot(r.mot, taille = 28, gras = true, lignes = 1)
                         Mot(
-                            listOf(r.verdict.replace('_', ' '), suivi(r) ?: "", r.gun, r.sens, r.exemple, r.note)
+                            listOf(if (r.bloc == "aime") "j'aime" else r.verdict.replace('_', ' '), suivi(r) ?: "", r.gun, r.sens, r.exemple, r.note)
                                 .filter { it.isNotBlank() }.distinct().joinToString(" · "),
                             taille = 21, couleur = Doux, lignes = 2,
                         )
@@ -330,30 +332,53 @@ private fun Chiffres(rangs: List<List<Pair<Int, String>>>) = Column(verticalArra
 
 // --- Nouveau mot : le mot cherché n'existe pas, ou pas comme il faut ------------------------------------------------
 
+/**
+ * Proposer un mot. `langue` : « gun » si `depart` est du gun, « fr » si c'est du français, vide = à choisir
+ * (sans choix, on se trompait de sens : « à moins que » proposé comme mot gun).
+ * `ameliore` : clé de la proposition améliorée ; elle reçoit aussi la correction, datée.
+ */
 @Composable
-fun Ajouter(etat: Etat, depart: String, fini: () -> Unit) = Defilante {
-    var enGun by rememberSaveable { mutableStateOf(true) }
-    var gun by remember { mutableStateOf(TextFieldValue(depart)) }
-    var sens by rememberSaveable { mutableStateOf("") }
+fun Ajouter(etat: Etat, depart: String, langue: String = "", sensDepart: String = "", ameliore: String = "", fini: () -> Unit) = Defilante {
+    var enGun by rememberSaveable { mutableStateOf(if (langue.isEmpty()) null else langue == "gun") }
+    var gun by remember { mutableStateOf(TextFieldValue(if (langue == "gun") depart else "")) }
+    var sens by rememberSaveable { mutableStateOf(if (langue == "fr") depart else sensDepart) }
     var exemple by remember { mutableStateOf(TextFieldValue("")) }
     var note by rememberSaveable { mutableStateOf("") }
-    Dur("« $depart » est un mot…", taille = 24, couleur = Doux)
-    Choix(listOf("gun", "français"), if (enGun) 0 else 1) {
-        val versGun = it == 0
-        if (versGun != enGun) {
-            val (g, f) = gun.text to sens
-            gun = TextFieldValue(f)
-            sens = g
-            enGun = versGun
-        }
+    val choisi = enGun
+    when {
+        ameliore.isNotEmpty() -> Dur("Améliorer le sens de « $depart »", taille = 24, couleur = Doux)
+        depart.isEmpty() -> Dur("Ton mot est en…", taille = 24, couleur = Doux)
+        else -> Dur("« $depart » est un mot…", taille = 24, couleur = Doux)
     }
-    ChampGun(gun, { gun = it }, "Le mot en gun")
+    if (ameliore.isEmpty()) Choix(listOf(etat.langue.mot, "français"), when (choisi) { true -> 0; false -> 1; null -> -1 }) {
+        val versGun = it == 0
+        when (choisi) {
+            null -> if (versGun) gun = TextFieldValue(depart) else sens = depart   // premier choix : le mot va à sa place
+            versGun -> {}
+            else -> {                                                               // on change d'avis : on échange
+                val (g, f) = gun.text to sens
+                gun = TextFieldValue(f)
+                sens = g
+            }
+        }
+        enGun = versGun
+    }
+    if (choisi == null) {
+        Dur("Choisis d'abord la langue du mot.", taille = 22, couleur = Doux)
+        Bouton("Annuler", Modifier.fillMaxWidth(), Gris, action = fini)
+        return@Defilante
+    }
+    ChampGun(gun, { gun = it }, "Le mot en ${etat.langue.mot}")
     ChampTexte(sens, { sens = it }, "Son sens en français")
-    ChampGun(exemple, { exemple = it }, "Une phrase en gun (facultatif)", 2)
+    ChampGun(exemple, { exemple = it }, "Une phrase en ${etat.langue.mot} (facultatif)", 2)
     ChampTexte(note, { note = it }, "Remarque, région… (facultatif)")
     Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
-        Bouton("Proposer ce mot", Modifier.fillMaxWidth(), Vert, formeBloc(bas = false), actif = gun.text.isNotBlank() && sens.isNotBlank()) {
+        Bouton(
+            if (ameliore.isNotEmpty()) "Proposer ce sens" else "Proposer ce mot", Modifier.fillMaxWidth(), Vert, formeBloc(bas = false),
+            actif = gun.text.isNotBlank() && sens.isNotBlank(),
+        ) {
             val g = gun.text.trim()
+            if (ameliore.isNotEmpty()) etat.repondre(Reponse("ajouts", ameliore, g, "corrige", sens = sens.trim(), gun = g, note = note.trim()))
             etat.repondre(
                 Reponse(
                     "ajouts", Recherche.cleGun(g) + "=" + Recherche.cleFr(sens), g, "propose",
@@ -369,7 +394,17 @@ fun Ajouter(etat: Etat, depart: String, fini: () -> Unit) = Defilante {
 // --- Réglages : données et crédits -------------------------------------------------------------------------------
 
 @Composable
-fun Reglages(etat: Etat, dico: Dictionnaire) = Defilante {
+fun Reglages(etat: Etat, dico: Dictionnaire, agir: (Action) -> Unit = {}) = Defilante {
+    Annonces(etat, "reglages", agir)
+    // langues : la liste vient d'app.json ; une langue annoncée apparaît dès que son dictionnaire est publié
+    val langues = etat.config.langues
+    if (langues.size > 1) {
+        Dur("Langue", taille = 30, gras = true)
+        SelecteurLangue(etat)
+        val bientot = langues.filter { !it.prete }.map { it.nom }
+        if (bientot.isNotEmpty()) Dur("Bientôt : ${bientot.joinToString()}.", taille = 22, couleur = Doux)
+        if (etat.avisLangue.isNotEmpty()) Dur(etat.avisLangue, taille = 22, couleur = Doux)
+    }
     val lignes = listOf(
         nombre(dico.entrees.size) to "mots et noms",
         nombre(dico.entrees.count { it.relue }) to "relus par des locuteurs",
@@ -390,6 +425,7 @@ fun Reglages(etat: Etat, dico: Dictionnaire) = Defilante {
     Dur("Dictionnaire du ${dico.date}, version ${dico.version}", taille = 22, couleur = Doux)
     Bouton("Mettre à jour le dictionnaire", Modifier.fillMaxWidth()) { etat.actualiser() }
     if (etat.message.isNotEmpty()) Dur(etat.message, taille = 24)
+    etat.config.emplacements["reglages"]?.let { Briques(it, dico, agir) }
     Dur("À propos", Modifier.padding(top = 14.u), taille = 30, gras = true)
     Dur(
         "Gunble ${BuildConfig.VERSION_NAME}, projet porté par Jules TODJINOU, sous OFLIN " +
