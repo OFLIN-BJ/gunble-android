@@ -21,6 +21,7 @@ data class Entree(
     val confirme: Boolean,
     val discute: Boolean = false,      // contesté par au moins deux locuteurs
     val audio: List<String> = emptyList(),   // voix qui disent le mot (liens https ou chemins de dist/v1)
+    val revu: Revu? = null,                  // définition remplacée par une proposition plus aimée (« Revoir »)
 ) {
     val nomPropre get() = categorie == "nom_propre"
     val relue get() = statut == "review" || statut == "validated"
@@ -62,6 +63,14 @@ data class Forme(val mot: String, val bible: Int, val cantiques: Int, val nomPro
     val cle = Recherche.cleGun(mot)
 }
 
+/** La définition d'avant, quand une proposition plus aimée l'a remplacée. */
+data class Revu(val avant: String, val date: String, val par: String, val aime: Int)
+
+/** Autre définition ou exemple proposé depuis une fiche (« Revoir ») ; `aime` compte aussi son auteur. */
+data class Proposition(
+    val id: String, val sens: String, val exemple: String, val traduction: String, val date: String, val par: String, val aime: Int,
+)
+
 /** Décision de la communauté OFLIN : en_cours, en_attente, propose, valide, relu, discute, refuse. */
 data class Vote(val etat: String, val pour: Int, val contre: Int, val aime: Int = 0)
 
@@ -81,7 +90,10 @@ data class Nouveau(
 const val PREFIXE_NOUVEAU = "nouveau:"
 
 /** Ce que la communauté a décidé, recalculé chaque nuit par GunbleOFLIN (bloc « communaute » du dictionnaire). */
-data class Communaute(val mots: Map<String, Vote>, val nouveaux: List<Nouveau>) {
+data class Communaute(
+    val mots: Map<String, Vote>, val nouveaux: List<Nouveau>,
+    val propositions: Map<String, List<Proposition>> = emptyMap(),   // id du mot -> propositions, les plus aimées d'abord
+) {
     private val parCle = nouveaux.associateBy { it.cle }
 
     /** Proposés par une seule personne : les autres doivent les vérifier. */
@@ -200,6 +212,7 @@ object Lecture {
                 frequence = o.optInt("frequence"), variantes = o.optJSONArray("variantes").textes(),
                 prononciation = o.txt("prononciation"), reluPar = o.optJSONArray("relu_par").textes(),
                 confirme = o.optJSONArray("confirme_par") != null, discute = o.optBoolean("discute"), audio = audios(o),
+                revu = o.optJSONObject("revu")?.let { Revu(it.txt("avant"), it.txt("date"), it.txt("par"), it.optInt("aime")) },
             )
         }
         val c = d.optJSONObject("communaute")
@@ -212,6 +225,13 @@ object Lecture {
                 Nouveau(it.getString("cle"), it.txt("id"), it.getString("gun"), it.txt("fr"), it.txt("exemple"),
                     Vote(it.getString("etat"), it.optInt("pour"), it.optInt("contre")), it.txt("date"), it.txt("par"))
             },
+            propositions = c?.optJSONObject("propositions")?.let { ps ->
+                ps.keys().asSequence().associateWith { k ->
+                    ps.optJSONArray(k).objets().map {
+                        Proposition(it.txt("id"), it.txt("sens"), it.txt("exemple"), it.txt("traduction"), it.txt("date"), it.txt("par"), it.optInt("aime"))
+                    }
+                }
+            } ?: emptyMap(),
         )
         val expressions = d.optJSONArray("expressions").objets().map { o ->
             val mm = o.optJSONArray("mot_a_mot")

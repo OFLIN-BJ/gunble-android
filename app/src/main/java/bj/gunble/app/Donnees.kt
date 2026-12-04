@@ -16,6 +16,8 @@ import java.util.TimeZone
 import java.util.UUID
 
 internal val API = "https://cdn.jsdelivr.net/gh/${BuildConfig.DEPOT_DONNEES}@main/dist/v1"
+/** Secours quand jsDelivr sert des fichiers de deux versions à la fois (cache) : GitHub directement. */
+internal val API_SECOURS = "https://raw.githubusercontent.com/${BuildConfig.DEPOT_DONNEES}/main/dist/v1"
 private val FICHIERS = listOf("dictionnaire.json", "a-collecter.json", "a-expliquer.json")
 /** Publiés plus tard : pris s'ils existent (meta.json les annonce). */
 private val FACULTATIFS = listOf("formes.json")
@@ -27,7 +29,8 @@ private val FACULTATIFS = listOf("formes.json")
 class Depot(private val ctx: Context, private val langue: Langue = LANGUE_GUN) {
     private val gun = langue.code == GUN
     private val dossier = File(ctx.filesDir, if (gun) "v1" else "v1-${langue.code}")
-    private val api = if (gun) API else "$API/${langue.dossier.ifBlank { langue.code }}"
+    private val sousDossier = if (gun) "" else "/${langue.dossier.ifBlank { langue.code }}"
+    private val api = API + sousDossier
 
     private fun embarque(n: String) = ctx.assets.open("v1/$n").bufferedReader().use { it.readText() }
     private fun lire(source: (String) -> String) = Lecture.lire(
@@ -47,8 +50,19 @@ class Depot(private val ctx: Context, private val langue: Langue = LANGUE_GUN) {
         return if (recu != null && recu.date >= dansApk.date) recu else dansApk
     }
 
-    /** Renvoie le nouveau dictionnaire, ou null s'il n'y a rien de neuf. */
-    fun mettreAJour(actuelle: String): Dictionnaire? {
+    /**
+     * Renvoie le nouveau dictionnaire, ou null s'il n'y a rien de neuf. jsDelivr d'abord ; si ses fichiers ne
+     * correspondent pas à meta.json (cache pas encore rafraîchi), GitHub directement.
+     */
+    fun mettreAJour(actuelle: String): Dictionnaire? =
+        try {
+            mettreAJour(actuelle, api)
+        } catch (e: Exception) {
+            mettreAJour(actuelle, API_SECOURS + sousDossier)
+        }
+
+    private fun mettreAJour(actuelle: String, api: String): Dictionnaire? {
+        fun recevoir(n: String) = telecharger("$api/$n")
         val meta = recevoir("meta.json")
         val m = JSONObject(String(meta, Charsets.UTF_8))
         if (m.optInt("api") != 1 || m.getString("version") == actuelle) return null
@@ -66,7 +80,6 @@ class Depot(private val ctx: Context, private val langue: Langue = LANGUE_GUN) {
         return dico
     }
 
-    private fun recevoir(n: String): ByteArray = telecharger("$api/$n")
 
     private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 }

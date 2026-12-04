@@ -43,6 +43,27 @@ class CommunauteTest {
     }
 
     @Test
+    fun revoirPropositionsEtDefinitionRevue() {
+        val d = Lecture.lire(
+            """{"api":1,"version":"t"}""",
+            """{"entrees":[{"id":"bba-baaba-001","mot":"baaba","statut":"proposed","sens":[{"fr":"père, papa"}],
+                "revu":{"avant":"papa, père","date":"2026-12-04","aime":3,"par":"Ada"}}],
+                "communaute":{"mots":{},"nouveaux":[],"propositions":{"bba-baaba-001":[
+                  {"id":"bde7d7a6","sens":"père, papa","date":"2026-12-04","par":"Ada","aime":3},
+                  {"id":"58061b7d","exemple":"baaba u wa","traduction":"papa est venu","date":"2026-12-05","aime":2}]}}}""",
+            "[]", "[]",
+        )
+        val p = d.communaute.propositions.getValue("bba-baaba-001")
+        assertEquals(listOf("bde7d7a6", "58061b7d"), p.map { it.id })
+        assertEquals("papa est venu", p[1].traduction)
+        assertEquals("", p[1].par)
+        assertEquals("papa, père", d.entrees.single().revu?.avant)
+        assertEquals(3, d.entrees.single().revu?.aime)
+        // une proposition de ce téléphone : clé <mot>~<horodatage>, préfixée par la langue à l'envoi
+        assertEquals("bba:bba-baaba-001~k1", Reponse("revoir", "bba-baaba-001~k1", "baaba", "propose", sens = "père", langue = "bba").cleEnvoyee)
+    }
+
+    @Test
     fun anciennesDonneesSansBloc() {
         val vieux = Lecture.lire("""{"api":1,"version":"t"}""", """{"entrees":[]}""", "[]", "[]")
         assertTrue(vieux.communaute.mots.isEmpty() && vieux.communaute.nouveaux.isEmpty())

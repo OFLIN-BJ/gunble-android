@@ -182,6 +182,38 @@ fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
     }
 }
 
+// --- Revoir : une autre définition, un exemple ------------------------------------------------------------------
+
+/**
+ * Depuis une fiche : proposer une autre définition, un exemple, ou les deux. Chaque proposition est une ligne datée
+ * (aucune n'en écrase une autre) ; les autres l'aiment ou non, et la plus aimée passe devant la définition actuelle.
+ */
+@Composable
+fun Revoir(etat: Etat, e: Entree, fini: () -> Unit) = Defilante {
+    var sens by rememberSaveable(e.id) { mutableStateOf("") }
+    var exemple by remember(e.id) { mutableStateOf(TextFieldValue("")) }
+    var traduction by rememberSaveable(e.id) { mutableStateOf("") }
+    Dur("Revoir…", taille = 22, couleur = Doux)
+    Mot(e.mot, taille = if (e.mot.length > 12) 52 else 71, gras = true, couleur = Color.White.copy(alpha = 0.81f))
+    if (e.resume.isNotEmpty()) Mot("Aujourd'hui : " + e.resume, taille = 25, couleur = Doux)
+    Dur(
+        "Propose une autre définition, un exemple, ou les deux. Plus une proposition est aimée, plus elle compte : " +
+            "la plus aimée passe devant. Toutes restent visibles et datées.",
+        taille = 23, couleur = Doux,
+    )
+    ChampTexte(sens, { sens = it }, "Une autre définition en français (facultatif)")
+    ChampGun(exemple, { exemple = it }, "Un exemple en ${etat.langue.mot} (facultatif)", 2)
+    ChampTexte(traduction, { traduction = it }, "Sa traduction en français (facultatif)")
+    Bouton("Envoyer ma proposition", Modifier.fillMaxWidth(), Vert, actif = sens.isNotBlank() || exemple.text.isNotBlank()) {
+        // une clé par proposition : <id du mot>~<horodatage>
+        etat.repondre(
+            Reponse("revoir", "${e.id}~${System.currentTimeMillis().toString(36)}", e.mot, "propose",
+                sens = sens.trim(), exemple = exemple.text.trim(), note = traduction.trim()),
+        )
+        fini()
+    }
+}
+
 // --- Profil : identité, envoi, réponses ------------------------------------------------------------------------
 
 @Composable
@@ -296,7 +328,7 @@ private fun ColumnScope.ListeReponses(etat: Etat, reponses: List<Reponse>, suivi
                     Column(Modifier.weight(1f)) {
                         Mot(r.mot, taille = 28, gras = true, lignes = 1)
                         Mot(
-                            listOf(if (r.bloc == "aime") "j'aime" else r.verdict.replace('_', ' '), suivi(r) ?: "", r.gun, r.sens, r.exemple, r.note)
+                            listOf(if (r.bloc == "aime") "j'aime" else if (r.bloc == "revoir") "revoir" else r.verdict.replace('_', ' '), suivi(r) ?: "", r.gun, r.sens, r.exemple, r.note)
                                 .filter { it.isNotBlank() }.distinct().joinToString(" · "),
                             taille = 21, couleur = Doux, lignes = 2,
                         )
@@ -405,10 +437,13 @@ fun Reglages(etat: Etat, dico: Dictionnaire, agir: (Action) -> Unit = {}) = Defi
         if (bientot.isNotEmpty()) Dur("Bientôt : ${bientot.joinToString()}.", taille = 22, couleur = Doux)
         if (etat.avisLangue.isNotEmpty()) Dur(etat.avisLangue, taille = 22, couleur = Doux)
     }
-    val lignes = listOf(
-        nombre(dico.entrees.size) to "mots et noms",
+    // les mêmes comptes que l'accueil : tous les mots, puis le détail
+    val lignes = listOfNotNull(
+        nombre(dico.entrees.size + dico.formes.size) to "mots en tout",
+        nombre(dico.entrees.size) to "définis",
         nombre(dico.entrees.count { it.relue }) to "relus par des locuteurs",
-        nombre(dico.expressions.size) to "expressions",
+        if (dico.formes.isNotEmpty()) nombre(dico.formes.size) to "sans définition" else null,
+        if (dico.expressions.isNotEmpty()) nombre(dico.expressions.size) to "expressions" else null,
     )
     Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
         lignes.forEachIndexed { i, (n, nom) ->
@@ -427,10 +462,22 @@ fun Reglages(etat: Etat, dico: Dictionnaire, agir: (Action) -> Unit = {}) = Defi
     if (etat.message.isNotEmpty()) Dur(etat.message, taille = 24)
     etat.config.emplacements["reglages"]?.let { Briques(it, dico, agir) }
     Dur("À propos", Modifier.padding(top = 14.u), taille = 30, gras = true)
+    // modifiables à distance (app.json, textes « reglages.apropos » et « reglages.donnees »)
+    val valeurs = mapOf("version" to BuildConfig.VERSION_NAME, "langue" to etat.langue.mot)
     Dur(
-        "Gunble ${BuildConfig.VERSION_NAME}, projet porté par Jules TODJINOU, sous OFLIN " +
-            "(Organisation du Fonds Linguistique et de l'Identité Nationale).\n\n" +
-            "Données CC BY-SA 4.0 : Gunble et ses contributeurs, ECC-Cantiques, Wiktionnaire, Wikipédia en gun.\n\n" +
+        etat.config.texte(
+            "reglages.apropos",
+            "Gunble {version}, projet porté par Jules TODJINOU, sous OFLIN " +
+                "(Organisation privée du Fonds Linguistique et de l'Identité Nationale).",
+            valeurs,
+        ) + "\n\n" +
+            etat.config.texte(
+                "reglages.donnees",
+                if (etat.langue.code == GUN) "Données CC BY-SA 4.0 : Gunble et ses contributeurs, ECC-Cantiques, Wiktionnaire, Wikipédia en gun."
+                else "Données CC BY-SA 4.0 : Gunble et ses contributeurs ; correspondances tirées de la Bible en {langue} " +
+                    "(formes seulement), de Louis Segond 1910 et de la King James ; Wiktionnaire.",
+                valeurs,
+            ) + "\n\n" +
             "Polices : TeX Gyre Adventor (licence GUST) et Noto Sans (licence OFL).",
         taille = 22, couleur = Doux,
     )

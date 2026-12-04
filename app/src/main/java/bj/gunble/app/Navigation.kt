@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.lerp
 
 enum class Page(val titre: String) {
     RECHERCHE(""), DEFINITION(""), VERIFIER("Vérifier"), QUESTIONS("Questions"), PROFIL("Profil"), REGLAGES("Réglages"),
-    AJOUTER("Nouveau mot"), RECUE("")
+    AJOUTER("Nouveau mot"), RECUE(""), REVOIR("Revoir")
 }
 
 // --- En-tête : logo, profil, barre de recherche ----------------------------------------------------------------

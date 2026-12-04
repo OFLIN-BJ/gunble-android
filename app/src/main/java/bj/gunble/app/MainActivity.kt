@@ -118,13 +118,16 @@ class Etat(app: Application) : AndroidViewModel(app) {
         avisLangue = "Chargement du dictionnaire ${l.mot}…"
         val avant = Recherche.regles
         viewModelScope.launch {
-            val d = withContext(Dispatchers.IO) {
-                runCatching { Recherche.regles = l.recherche; depot(l).charger() ?: depot(l).mettreAJour("") }.getOrNull()
+            val r = withContext(Dispatchers.IO) {
+                runCatching { Recherche.regles = l.recherche; depot(l).charger() ?: depot(l).mettreAJour("") }
             }
+            val d = r.getOrNull()
             chargement = false
             if (d == null) {
                 Recherche.regles = avant
-                avisLangue = "Il faut du réseau pour recevoir le dictionnaire ${l.mot} la première fois."
+                avisLangue = if (r.exceptionOrNull() is java.io.IOException)
+                    "Il faut du réseau pour recevoir le dictionnaire ${l.mot} la première fois."
+                else "Le dictionnaire ${l.mot} n'a pas pu être reçu en entier. Réessaie dans quelques minutes."
                 return@launch
             }
             choisir(l, d)
@@ -295,13 +298,14 @@ fun Ecran(etat: Etat = viewModel()) {
                 Page.PROFIL.name -> Profil(etat, dico, ::agir)
                 Page.REGLAGES.name -> Reglages(etat, dico, ::agir)
                 Page.RECUE.name -> PageDistante(etat.config.pages[recue], dico, ::agir)
+                Page.REVOIR.name -> fiche?.let { Revoir(etat, it) { aller(Page.DEFINITION) } }
                 Page.AJOUTER.name -> Ajouter(etat, depart.ifEmpty { texte.trim() }, langue, departSens, ameliore) { aller(Page.RECHERCHE) }
                 else -> {
                     val e = dico.entrees.find { "mot:${it.id}" == v }
                     val f = if (v.startsWith("mot:$PREFIXE_FORME")) dico.formes.find { "mot:$PREFIXE_FORME${it.mot}" == v } else null
                     val x = if (v.startsWith("mot:$PREFIXE_EXPR")) dico.expressions.find { "mot:$PREFIXE_EXPR${it.id}" == v } else null
                     when {
-                        e != null -> Definition(e, etat, dico)
+                        e != null -> Definition(e, etat, dico) { aller(Page.REVOIR) }
                         f != null -> SansDefinition(f) { ajouter(f.mot, "gun") }   // « gun » : la langue du dictionnaire
                         x != null -> FicheExpression(x)
                         v.startsWith("mot:$PREFIXE_PROP") -> Propositions(
@@ -317,6 +321,7 @@ fun Ecran(etat: Etat = viewModel()) {
     BackHandler(menu || page != Page.RECHERCHE || texte.isNotEmpty()) {
         when {
             menu -> menu = false
+            page == Page.REVOIR -> aller(Page.DEFINITION)
             page != Page.RECHERCHE -> aller(Page.RECHERCHE)
             else -> texte = ""
         }
