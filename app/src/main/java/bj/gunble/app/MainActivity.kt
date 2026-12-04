@@ -173,7 +173,7 @@ fun Ecran(etat: Etat = viewModel()) {
                 "resultats" -> Resultats(etat, dico, texte, liste, { ouverte = it; aller(Page.DEFINITION) }) { aller(Page.AJOUTER) }
                 Page.VERIFIER.name -> Verifier(etat, dico)
                 Page.QUESTIONS.name -> Questions(etat, dico)
-                Page.PROFIL.name -> Profil(etat)
+                Page.PROFIL.name -> Profil(etat, dico)
                 Page.REGLAGES.name -> Reglages(etat, dico)
                 Page.AJOUTER.name -> Ajouter(etat, texte.trim()) { aller(Page.RECHERCHE) }
                 else -> {

@@ -18,6 +18,7 @@ data class Entree(
     val prononciation: String,
     val reluPar: List<String>,
     val confirme: Boolean,
+    val discute: Boolean = false,      // contesté par au moins deux locuteurs
 ) {
     val nomPropre get() = categorie == "nom_propre"
     val relue get() = statut == "review" || statut == "validated"
@@ -47,7 +48,54 @@ data class Dictionnaire(
     val expressions: List<Expression>,
     val aCollecter: List<ACollecter>,
     val aExpliquer: List<AExpliquer>,
+    val communaute: Communaute = Communaute(emptyMap(), emptyList()),
 )
+
+/** Décision de la communauté OFLIN : en_cours, en_attente, propose, valide, relu, discute, refuse. */
+data class Vote(val etat: String, val pour: Int, val contre: Int)
+
+/** Mot nouveau proposé par des locuteurs ; `cle` = cleGun(gun) + "=" + cleFr(sens), comme dans l'application. */
+data class Nouveau(val cle: String, val id: String, val gun: String, val fr: String, val exemple: String, val vote: Vote) {
+    /** Pour le montrer dans Vérifier comme un mot du dictionnaire. */
+    fun enEntree() = Entree(
+        id = PREFIXE_NOUVEAU + cle, mot = gun, categorie = "", statut = "en_attente",
+        sens = listOf(Sens(fr, "", "", if (exemple.isEmpty()) emptyList() else listOf(Exemple(exemple, "", "proposé par un locuteur")))),
+        frequence = 0, variantes = emptyList(), prononciation = "", reluPar = emptyList(), confirme = false,
+    )
+}
+
+const val PREFIXE_NOUVEAU = "nouveau:"
+
+/** Ce que la communauté a décidé, recalculé chaque nuit par GunbleOFLIN (bloc « communaute » du dictionnaire). */
+data class Communaute(val mots: Map<String, Vote>, val nouveaux: List<Nouveau>) {
+    private val parCle = nouveaux.associateBy { it.cle }
+
+    /** Proposés par une seule personne : les autres doivent les vérifier. */
+    val enAttente: List<Nouveau> get() = nouveaux.filter { it.vote.etat == "en_attente" }
+
+    /** Déjà entrés dans le dictionnaire. */
+    val admis: Set<String> get() = nouveaux.filter { it.vote.etat in setOf("propose", "valide", "relu") }.map { it.cle }.toSet()
+
+    /** Le vote auquel une réponse de ce téléphone a pris part ; null si elle n'est pas encore comptée. */
+    fun vote(r: Reponse): Vote? = when (r.bloc) {
+        "reponses" -> mots[r.cle]
+        "collecte" -> parCle[Recherche.cleGun(r.gun) + "=" + Recherche.cleFr(r.cle)]?.vote
+        "explications" -> parCle[Recherche.cleGun(r.cle) + "=" + Recherche.cleFr(r.sens)]?.vote
+        else -> parCle[r.cle]?.vote
+    }
+
+    /** Où en est une réponse : validée, en cours, discutée, pas retenue ; null pour « je ne sais pas ». */
+    fun suivi(r: Reponse): String? {
+        if (r.verdict == "sais_pas" || r.verdict == "pas_gun") return null
+        val pour = r.verdict == "juste" || r.verdict == "propose"
+        return when (vote(r)?.etat) {
+            "valide", "relu" -> if (pour) "validée" else "pas retenue"
+            "refuse" -> if (pour) "pas retenue" else "validée"
+            "discute" -> "discutée"
+            else -> "en cours"
+        }
+    }
+}
 
 object Recherche {
     private val marques = Regex("\\p{Mn}+")
@@ -110,9 +158,20 @@ object Lecture {
                 sens = o.getJSONArray("sens").objets().map { Sens(it.txt("fr"), it.txt("en"), it.txt("domaine"), exemples(it)) },
                 frequence = o.optInt("frequence"), variantes = o.optJSONArray("variantes").textes(),
                 prononciation = o.txt("prononciation"), reluPar = o.optJSONArray("relu_par").textes(),
-                confirme = o.optJSONArray("confirme_par") != null,
+                confirme = o.optJSONArray("confirme_par") != null, discute = o.optBoolean("discute"),
             )
         }
+        val c = d.optJSONObject("communaute")
+        val votes = c?.optJSONObject("mots")
+        val communaute = Communaute(
+            mots = votes?.keys()?.asSequence()?.associateWith { k ->
+                votes.getJSONArray(k).let { Vote(it.getString(0), it.getInt(1), it.getInt(2)) }
+            } ?: emptyMap(),
+            nouveaux = c?.optJSONArray("nouveaux").objets().map {
+                Nouveau(it.getString("cle"), it.txt("id"), it.getString("gun"), it.txt("fr"), it.txt("exemple"),
+                    Vote(it.getString("etat"), it.optInt("pour"), it.optInt("contre")))
+            },
+        )
         val expressions = d.optJSONArray("expressions").objets().map { o ->
             val mm = o.optJSONArray("mot_a_mot")
             val paires = if (mm == null) emptyList() else List(mm.length()) { i ->
@@ -124,6 +183,7 @@ object Lecture {
             version = m.getString("version"), date = m.txt("date"), entrees = entrees, expressions = expressions,
             aCollecter = JSONArray(collecter).objets().map { ACollecter(it.getString("fr"), it.txt("en"), it.txt("domaine")) },
             aExpliquer = JSONArray(expliquer).objets().map { AExpliquer(it.getString("mot"), exemples(it)) },
+            communaute = communaute,
         )
     }
 }

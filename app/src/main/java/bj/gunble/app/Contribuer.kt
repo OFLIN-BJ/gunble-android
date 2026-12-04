@@ -62,7 +62,10 @@ fun Verifier(etat: Etat, dico: Dictionnaire) {
     var noms by rememberSaveable { mutableStateOf(false) }
     var saut by rememberSaveable { mutableIntStateOf(0) }
     val file = remember(dico, noms, etat.tour) {
-        dico.entrees.filter { it.nomPropre == noms && it.statut != "validated" && !etat.carnet.aRepondu("reponses", it.id) }
+        // d'abord les mots nouveaux proposés par d'autres locuteurs : il leur manque un deuxième avis
+        val nouveaux = if (noms) emptyList()
+        else dico.communaute.enAttente.filter { !etat.carnet.aRepondu("ajouts", it.cle) }.map { it.enEntree() }
+        nouveaux + dico.entrees.filter { it.nomPropre == noms && it.statut != "validated" && !etat.carnet.aRepondu("reponses", it.id) }
             .sortedWith(compareBy<Entree> { it.relue }.thenByDescending { it.frequence }.thenBy { it.mot })
     }
     val choix = @Composable { Choix(listOf("Mots", "Noms propres"), if (noms) 1 else 0) { noms = it == 1; saut = 0 } }
@@ -78,8 +81,14 @@ fun Verifier(etat: Etat, dico: Dictionnaire) {
     var sens by remember(e.id) { mutableStateOf("") }
     var exemple by remember(e.id) { mutableStateOf(TextFieldValue("")) }
     var note by remember(e.id) { mutableStateOf("") }
+    val nouveau = e.id.startsWith(PREFIXE_NOUVEAU)
     fun repondre(v: String) = etat.repondre(
-        Reponse("reponses", e.id, e.mot, v, sens = sens.trim(), exemple = exemple.text.trim(), note = note.trim())
+        if (nouveau) Reponse(
+            // même clé que la proposition : le vote s'y ajoute ; « juste » reprend le sens proposé
+            "ajouts", e.id.removePrefix(PREFIXE_NOUVEAU), e.mot, v, sens = if (v == "juste") e.resume else sens.trim(),
+            gun = e.mot, exemple = exemple.text.trim(), note = note.trim(),
+        )
+        else Reponse("reponses", e.id, e.mot, v, sens = sens.trim(), exemple = exemple.text.trim(), note = note.trim())
     )
     // à droite du G, toujours sous le pouce
     val actions: @Composable BoxScope.() -> Unit = {
@@ -102,6 +111,7 @@ fun Verifier(etat: Etat, dico: Dictionnaire) {
         Defilante(if (mode.isEmpty()) actions else null) {
             choix()
             Dur("${nombre(file.size)} à vérifier", taille = 22, couleur = Doux)
+            if (nouveau) Dur("Un locuteur propose ce mot. Est-il juste, avec ce sens ?", taille = 22, couleur = Doux)
             Fiche(e)
             if (mode.isNotEmpty()) {
                 ChampTexte(sens, { sens = it }, if (mode == "faux") "Le bon sens, si tu le connais" else "Le sens juste")
@@ -175,7 +185,7 @@ fun Questions(etat: Etat, dico: Dictionnaire) = Defilante {
 // --- Profil : identité, envoi, réponses ------------------------------------------------------------------------
 
 @Composable
-fun Profil(etat: Etat) = Defilante {
+fun Profil(etat: Etat, dico: Dictionnaire) = Defilante {
     val c = etat.carnet
     var nom by remember { mutableStateOf(c.nom) }
     var region by remember { mutableStateOf(c.region) }
@@ -191,14 +201,27 @@ fun Profil(etat: Etat) = Defilante {
     val corriges = reponses.count { it.verdict == "corrige" || it.verdict == "faux" }
     val proposes = reponses.count { it.verdict == "propose" }
     val attente = if (Serveur.actif) c.enAttente() else reponses.count { it.date > c.dernierEnvoi }
-    Chiffres(listOf(listOf(justes to "confirmés", corriges to "corrigés"), listOf(proposes to "proposés", attente to "à envoyer")))
+    // où en est chaque réponse auprès des autres locuteurs (le point est fait chaque nuit)
+    val suivis = remember(etat.tour, dico) {
+        reponses.associate { r -> c.clef(r.bloc, r.cle) to if (r.date > c.envoyeJusqua) "à envoyer" else dico.communaute.suivi(r) }
+    }
+    val validees = suivis.values.count { it == "validée" }
+    if (Serveur.actif) Chiffres(
+        listOf(
+            listOf(validees to "validées", suivis.values.count { it == "en cours" } to "en cours"),
+            listOf(suivis.values.count { it == "discutée" } to "discutées", attente to "à envoyer"),
+        )
+    )
+    else Chiffres(listOf(listOf(justes to "confirmés", corriges to "corrigés"), listOf(proposes to "proposés", attente to "à envoyer")))
     ChampTexte(nom, { nom = it; noter() }, "Nom ou pseudonyme")
     ChampTexte(region, { region = it; noter() }, "Région (Porto-Novo, Adjarra, Badagry…)")
     if (Serveur.actif) Dur(
         when {
             !accord -> "Tes réponses restent sur ce téléphone : coche l'accord ci-dessous pour les partager avec OFLIN."
             attente > 0 -> "Tes réponses partent toutes seules vers OFLIN dès qu'il y a du réseau. ${nombre(attente)} en attente."
-            reponses.isNotEmpty() -> "Merci ! Toutes tes réponses sont arrivées chez OFLIN. Les autres locuteurs vont les vérifier."
+            validees == 1 -> "Merci ! Une de tes réponses est déjà validée par les locuteurs d'OFLIN. Le point est fait chaque nuit."
+            validees > 1 -> "Merci ! ${nombre(validees)} de tes réponses sont déjà validées par les locuteurs d'OFLIN. Le point est fait chaque nuit."
+            reponses.isNotEmpty() -> "Merci ! Toutes tes réponses sont arrivées chez OFLIN. Les autres locuteurs vont les vérifier ; le point est fait chaque nuit."
             else -> "Tes réponses partiront toutes seules vers OFLIN dès qu'il y a du réseau."
         },
         taille = 22, couleur = if (accord && attente == 0 && reponses.isNotEmpty()) Vert.copy(alpha = 1f) else Doux,
@@ -212,7 +235,7 @@ fun Profil(etat: Etat) = Defilante {
     }
     if (!Serveur.actif) EnvoiManuel(etat, reponses, nom, accord)
     else if (accord && attente > 0) Bouton("Envoyer maintenant", Modifier.fillMaxWidth(), Vert) { etat.envoyer() }
-    if (reponses.isNotEmpty()) ListeReponses(etat, reponses)
+    if (reponses.isNotEmpty()) ListeReponses(etat, reponses) { r -> if (Serveur.actif) suivis[c.clef(r.bloc, r.cle)] else null }
 }
 
 /** Sans base configurée : le fichier part par WhatsApp, l'e-mail… */
@@ -249,7 +272,7 @@ private fun EnvoiManuel(etat: Etat, reponses: List<Reponse>, nom: String, accord
 }
 
 @Composable
-private fun ColumnScope.ListeReponses(etat: Etat, reponses: List<Reponse>) {
+private fun ColumnScope.ListeReponses(etat: Etat, reponses: List<Reponse>, suivi: (Reponse) -> String?) {
     run {
         var filtre by rememberSaveable { mutableStateOf("") }
         val trouvees = remember(filtre, reponses) {
@@ -271,7 +294,8 @@ private fun ColumnScope.ListeReponses(etat: Etat, reponses: List<Reponse>) {
                     Column(Modifier.weight(1f)) {
                         Mot(r.mot, taille = 28, gras = true, lignes = 1)
                         Mot(
-                            listOf(r.verdict.replace('_', ' '), r.gun, r.sens, r.exemple, r.note).filter { it.isNotBlank() }.joinToString(" · "),
+                            listOf(r.verdict.replace('_', ' '), suivi(r) ?: "", r.gun, r.sens, r.exemple, r.note)
+                                .filter { it.isNotBlank() }.distinct().joinToString(" · "),
                             taille = 21, couleur = Doux, lignes = 2,
                         )
                     }
