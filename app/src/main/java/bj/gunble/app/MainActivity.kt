@@ -313,7 +313,6 @@ fun Ecran(etat: Etat = viewModel()) {
                 }
             }
         }
-    }
     } }
     BackHandler(menu || page != Page.RECHERCHE || texte.isNotEmpty()) {
         when {

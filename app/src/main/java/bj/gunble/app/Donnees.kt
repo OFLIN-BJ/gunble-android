@@ -49,13 +49,13 @@ class Depot(private val ctx: Context, private val langue: Langue = LANGUE_GUN) {
 
     /** Renvoie le nouveau dictionnaire, ou null s'il n'y a rien de neuf. */
     fun mettreAJour(actuelle: String): Dictionnaire? {
-        val meta = telecharger("meta.json")
+        val meta = recevoir("meta.json")
         val m = JSONObject(String(meta, Charsets.UTF_8))
         if (m.optInt("api") != 1 || m.getString("version") == actuelle) return null
         val tmp = File(ctx.filesDir, "${dossier.name}-nouveau").apply { deleteRecursively(); mkdirs() }
         val fichiers = m.getJSONObject("fichiers")
         for (n in FICHIERS + FACULTATIFS.filter { fichiers.has(it) }) {
-            val octets = telecharger(n)
+            val octets = recevoir(n)
             check(sha256(octets) == fichiers.getJSONObject(n).getString("sha256")) { "Fichier $n incomplet" }
             File(tmp, n).writeBytes(octets)
         }
@@ -66,7 +66,7 @@ class Depot(private val ctx: Context, private val langue: Langue = LANGUE_GUN) {
         return dico
     }
 
-    private fun telecharger(n: String) = telecharger("$api/$n")
+    private fun recevoir(n: String): ByteArray = telecharger("$api/$n")
 
     private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 }
