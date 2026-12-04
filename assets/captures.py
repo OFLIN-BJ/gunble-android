@@ -79,6 +79,11 @@ def parcours(p, clavier):
     photo(f"{p}-8-fin-de-liste", 2)
     for _ in range(8):
         sh(f"input swipe {l // 2} {int(h * .35)} {l // 2} {int(h * .85)} 120")
+    # une définition, avec son bouton J'aime
+    toucher("Effacer")
+    toucher("Rechercher un mot en gun, en français ou en anglais")
+    sh("input text matin")
+    sh("input keyevent 66")
     toucher("matin")
     photo(f"{p}-9-definition", 2)
     toucher("Retour")
@@ -99,6 +104,7 @@ def parcours(p, clavier):
     for _ in range(3):
         sh(f"input swipe {l // 2} {int(h * .5)} {l // 2} {int(h * .15)} 300")
     toucher("Proposer ce mot")
+    toucher("Plus tard")      # l'émulateur ne partage rien avec la base
     photo(f"{p}-9d-mot-propose")
     toucher("zzqahwe")
     photo(f"{p}-9d2-page-proposition")
