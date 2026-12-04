@@ -33,7 +33,7 @@ jobs:
         with: { gradle-version: "8.10.2" }
       - name: Données à jour
         run: |
-          for f in meta dictionnaire a-collecter a-expliquer; do
+          for f in meta dictionnaire a-collecter a-expliquer formes; do
             curl -fsSL "https://raw.githubusercontent.com/$DEPOT_DONNEES/main/dist/v1/$f.json" -o "app/src/main/assets/v1/$f.json"
           done
       - name: Tests et APK de test
@@ -55,7 +55,7 @@ jobs:
         with: { gradle-version: "8.10.2" }
       - name: Données à jour
         run: |
-          for f in meta dictionnaire a-collecter a-expliquer; do
+          for f in meta dictionnaire a-collecter a-expliquer formes; do
             curl -fsSL "https://raw.githubusercontent.com/$DEPOT_DONNEES/main/dist/v1/$f.json" -o "app/src/main/assets/v1/$f.json"
           done
       - name: Préparer la clé

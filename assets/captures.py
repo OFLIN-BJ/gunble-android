@@ -104,6 +104,17 @@ def parcours(p, clavier):
     sh("input text sea")
     sh("input keyevent 66")
     photo(f"{p}-9e-liste-courte", 2)
+    # un mot de la Bible sans définition
+    toucher("Effacer")
+    toucher("Rechercher un mot en gun, en français ou en anglais")
+    sh("input text domo")
+    sh("input keyevent 66")
+    photo(f"{p}-9f-sans-definition", 2)
+    toucher("dɔmɔ")
+    photo(f"{p}-9g-fiche-sans-definition")
+    toucher("Proposer une définition")
+    photo(f"{p}-9h-proposer-definition")
+    toucher("Annuler")
     menu("Vérifier")
     photo(f"{p}-10-verifier")
     for _ in range(6):

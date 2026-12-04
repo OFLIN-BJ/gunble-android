@@ -10,6 +10,7 @@ class RechercheTest {
     private val dico = Lecture.lire(
         File(dossier, "meta.json").readText(), File(dossier, "dictionnaire.json").readText(),
         File(dossier, "a-collecter.json").readText(), File(dossier, "a-expliquer.json").readText(),
+        File(dossier, "formes.json").readText(),
     )
 
     private fun mots(q: String) = Recherche.chercher(dico.entrees, q).map { it.id }
@@ -54,4 +55,14 @@ class RechercheTest {
     @Test
     fun aucunExtraitDeLaBibleGun() =
         assertTrue("bible-bwl23:" !in File(dossier, "dictionnaire.json").readText())
+
+    @Test
+    fun onTrouveLesMotsSansDefinition() {
+        assertTrue(dico.formes.size > 10000)
+        // aucun mot sans définition n'est déjà dans le dictionnaire
+        val connus = dico.entrees.flatMap { it.clesGun }.toSet()
+        assertTrue(dico.formes.none { it.cle in connus })
+        // « domo » trouve dɔmɔ, sans les tons ni ɔ
+        assertEquals("dɔmɔ", Recherche.chercherFormes(dico.formes, "domo").first().mot)
+    }
 }

@@ -1,6 +1,8 @@
 package bj.gunble.app
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -15,18 +17,25 @@ import java.util.UUID
 
 private val API = "https://cdn.jsdelivr.net/gh/${BuildConfig.DEPOT_DONNEES}@main/dist/v1"
 private val FICHIERS = listOf("dictionnaire.json", "a-collecter.json", "a-expliquer.json")
+/** Publiés plus tard : pris s'ils existent (meta.json les annonce). */
+private val FACULTATIFS = listOf("formes.json")
 
 /** Dictionnaire embarqué dans l'application, remplacé par une version plus récente quand il y a du réseau. */
 class Depot(private val ctx: Context) {
     private val dossier = File(ctx.filesDir, "v1")
 
     private fun embarque(n: String) = ctx.assets.open("v1/$n").bufferedReader().use { it.readText() }
-    private fun lire(source: (String) -> String) =
-        Lecture.lire(source("meta.json"), source(FICHIERS[0]), source(FICHIERS[1]), source(FICHIERS[2]))
+    private fun lire(source: (String) -> String) = Lecture.lire(
+        source("meta.json"), source(FICHIERS[0]), source(FICHIERS[1]), source(FICHIERS[2]),
+        runCatching { source(FACULTATIFS[0]) }.getOrNull(),
+    )
 
     fun charger(): Dictionnaire {
         val dansApk = lire(::embarque)
-        val recu = runCatching { if (dossier.exists()) lire { File(dossier, it).readText() } else null }.getOrNull()
+        // un dictionnaire reçu avant formes.json reprend celui de l'application
+        val recu = runCatching {
+            if (dossier.exists()) lire { n -> File(dossier, n).let { if (it.exists() || n !in FACULTATIFS) it.readText() else embarque(n) } } else null
+        }.getOrNull()
         // une mise à jour de l'application peut contenir des données plus récentes que celles déjà reçues
         return if (recu != null && recu.date >= dansApk.date) recu else dansApk
     }
@@ -37,9 +46,10 @@ class Depot(private val ctx: Context) {
         val m = JSONObject(String(meta, Charsets.UTF_8))
         if (m.optInt("api") != 1 || m.getString("version") == actuelle) return null
         val tmp = File(ctx.filesDir, "v1-nouveau").apply { deleteRecursively(); mkdirs() }
-        for (n in FICHIERS) {
+        val fichiers = m.getJSONObject("fichiers")
+        for (n in FICHIERS + FACULTATIFS.filter { fichiers.has(it) }) {
             val octets = telecharger(n)
-            check(sha256(octets) == m.getJSONObject("fichiers").getJSONObject(n).getString("sha256")) { "Fichier $n incomplet" }
+            check(sha256(octets) == fichiers.getJSONObject(n).getString("sha256")) { "Fichier $n incomplet" }
             File(tmp, n).writeBytes(octets)
         }
         File(tmp, "meta.json").writeBytes(meta)
@@ -79,6 +89,19 @@ data class Reponse(
 fun maintenant(): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
     .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
 
+/**
+ * Identifiant du téléphone pour OFLIN (une voix par téléphone). Il reste le même après une réinstallation :
+ * il est tiré de l'identifiant Android propre à l'application, qui ne change qu'avec une remise à zéro du téléphone.
+ * Il est haché : l'identifiant Android lui-même ne sort jamais du téléphone.
+ */
+@SuppressLint("HardwareIds")
+private fun identifiantStable(ctx: Context): String {
+    val id = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID)
+    // 9774d56d682e549c : valeur identique sur de vieux téléphones, inutilisable
+    if (id.isNullOrBlank() || id == "9774d56d682e549c") return UUID.randomUUID().toString()
+    return UUID.nameUUIDFromBytes("gunble-oflin:$id".toByteArray()).toString()
+}
+
 /** Contributions du locuteur : gardées sur le téléphone, envoyées seulement quand il le décide. */
 class Carnet(ctx: Context) {
     private val fichier = File(ctx.filesDir, "carnet.json")
@@ -89,7 +112,7 @@ class Carnet(ctx: Context) {
     var dernierEnvoi = ""
 
     /** Identifiant anonyme et tiré au hasard de cette installation : une voix par téléphone. */
-    var appareil = UUID.randomUUID().toString()
+    var appareil = identifiantStable(ctx)   // gardé tel quel s'il est déjà enregistré
 
     /** Date de la dernière réponse partie automatiquement ; les suivantes restent à envoyer. */
     var envoyeJusqua = ""
