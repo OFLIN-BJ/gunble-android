@@ -147,6 +147,28 @@ def parcours(p, clavier):
     photo(f"{p}-14-reglages")
     toucher("Profil")
     photo(f"{p}-15-profil")
+    if p == "a":
+        # une autre langue, reçue par le réseau : le bariba
+        menu("Réglages")
+        toucher("Bariba")
+        photo(f"{p}-16-reglages-bariba", 12)
+        toucher("Gunble, accueil")
+        photo(f"{p}-17-accueil-bariba")
+        toucher("Rechercher un mot en bariba, en français ou en anglais")
+        sh("input text gbee")
+        sh("input keyevent 66")
+        photo(f"{p}-18-recherche-bariba", 2)
+        toucher("gbee", dernier=True)
+        photo(f"{p}-19-fiche-bariba")
+        toucher("Retour")
+        toucher("Effacer")
+        toucher("Rechercher un mot en bariba, en français ou en anglais")
+        sh("input text abraham")
+        sh("input keyevent 66")
+        photo(f"{p}-20-nom-propre-bariba", 2)
+        toucher("Effacer")
+        toucher("Ditammari")
+        photo(f"{p}-21-accueil-ditammari", 12)
 
 
 sh("settings put secure show_ime_with_hard_keyboard 1")
