@@ -89,6 +89,7 @@ def parcours(p, clavier):
     photo(f"{p}-9b-mot-absent", 2)
     toucher("Ajouter ce mot")
     photo(f"{p}-9c-nouveau-mot")
+    toucher("gun")
     p2 = trouver("Son sens en français")
     if p2:
         sh(f"input tap {p2[0]} {p2[1] + 90}")
@@ -99,6 +100,9 @@ def parcours(p, clavier):
         sh(f"input swipe {l // 2} {int(h * .5)} {l // 2} {int(h * .15)} 300")
     toucher("Proposer ce mot")
     photo(f"{p}-9d-mot-propose")
+    toucher("zzqahwe")
+    photo(f"{p}-9d2-page-proposition")
+    toucher("Retour")
     toucher("Effacer")
     toucher("Rechercher un mot en gun, en français ou en anglais")
     sh("input text sea")
