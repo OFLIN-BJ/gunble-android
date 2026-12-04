@@ -105,11 +105,15 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
         val f = Recherche.cleFr(texte)
         if (f.length < 3) emptyList() else dico.expressions.filter { g in Recherche.cleGun(it.gun) || f in Recherche.cleFr(it.fr) }
     }
-    // mots déjà proposés sur ce téléphone, pas encore dans le dictionnaire
-    val ajouts = remember(texte, etat.tour) {
+    // mots nouveaux pas encore dans le dictionnaire : proposés sur ce téléphone, ou par un autre locuteur (cle, gun, sens)
+    val ajouts = remember(texte, etat.tour, dico) {
         val g = Recherche.cleGun(texte)
         val f = Recherche.cleFr(texte)
-        etat.carnet.reponses.values.filter { it.bloc == "ajouts" && (g in Recherche.cleGun(it.gun) || f in Recherche.cleFr(it.sens)) }
+        val admis = dico.communaute.admis
+        val miens = etat.carnet.reponses.values.filter { it.bloc == "ajouts" && it.verdict == "propose" && it.cle !in admis }
+            .map { Triple(it.cle, it.gun, it.sens) }
+        (miens + dico.communaute.enAttente.map { Triple(it.cle, it.gun, it.fr) }).distinctBy { it.first }
+            .filter { (_, gun, sens) -> g in Recherche.cleGun(gun) || f in Recherche.cleFr(sens) }
     }
     val total = mots.size + expressions.size + ajouts.size
     val touches = LocalSoftwareKeyboardController.current
@@ -124,8 +128,8 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
             if (total == 0) item {
                 Dur("« ${texte.trim()} » n'est pas encore dans le dictionnaire.", Modifier.padding(bottom = 14.u), taille = 26, couleur = Doux)
             }
-            itemsIndexed(ajouts, key = { _, r -> "ajout:" + r.cle }) { i, r ->
-                Carte(i == 0, i == total - 1, r.gun, r.sens, "en attente" to Color(0xFF7A7A7A), Modifier)
+            itemsIndexed(ajouts, key = { _, r -> "ajout:" + r.first }) { i, (_, gun, sens) ->
+                Carte(i == 0, i == total - 1, gun, sens, "en attente" to Color(0xFF7A7A7A), Modifier)
             }
             itemsIndexed(mots, key = { _, e -> e.id }) { i, e ->
                 val n = ajouts.size + i
@@ -148,7 +152,9 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
 }
 
 fun etiquette(e: Entree) = when {
+    e.statut == "en_attente" -> "nouveau mot" to Color(0xFF7A7A7A)
     e.statut == "validated" -> "validé" to Vert
+    e.discute -> "discuté" to Orange
     e.relue -> "relu" to Vert
     else -> "proposé" to Orange
 }
