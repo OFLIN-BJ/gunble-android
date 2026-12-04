@@ -178,7 +178,7 @@ class Carnet(ctx: Context) {
             if (r.gun.isNotBlank()) o.put("gun", r.gun)
             if (r.exemple.isNotBlank()) o.put("exemple", r.exemple)
             if (r.note.isNotBlank()) o.put("note", r.note)
-            blocs.getValue(r.bloc).put(o)
+            blocs[r.bloc]?.put(o)   // les J'aime ne partent qu'avec l'envoi automatique
         }
         val racine = JSONObject().put("app", "gunble").put("format", 1).put("locuteur", nom.trim()).put("region", region.trim())
             .put("licence", "CC BY-SA 4.0").put("date", maintenant())

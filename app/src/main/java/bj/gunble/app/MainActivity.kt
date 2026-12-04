@@ -150,13 +150,21 @@ fun Ecran(etat: Etat = viewModel()) {
     }
 
     val dico = etat.dico
-    var depart by rememberSaveable { mutableStateOf("") }   // mot de départ de « Nouveau mot », sinon le texte cherché
+    // « Nouveau mot » : mot de départ (sinon le texte cherché), langue choisie (gun, fr ou à choisir), sens, proposition améliorée
+    var depart by rememberSaveable { mutableStateOf("") }
+    var langue by rememberSaveable { mutableStateOf("") }
+    var departSens by rememberSaveable { mutableStateOf("") }
+    var ameliore by rememberSaveable { mutableStateOf("") }
+    fun ajouter(mot: String = "", lg: String = "", sens: String = "", cle: String = "") {
+        depart = mot; langue = lg; departSens = sens; ameliore = cle
+        aller(Page.AJOUTER)
+    }
     val fiche = remember(ouverte, dico) { dico?.entrees?.find { it.id == ouverte } }
     val forme = remember(ouverte, dico) {
         if (ouverte.startsWith(PREFIXE_FORME)) dico?.formes?.find { it.mot == ouverte.removePrefix(PREFIXE_FORME) } else null
     }
     val vue = when {
-        page == Page.DEFINITION && (fiche != null || forme != null) -> "mot:$ouverte"
+        page == Page.DEFINITION && (fiche != null || forme != null || ouverte.startsWith(PREFIXE_PROP) || ouverte.startsWith(PREFIXE_EXPR)) -> "mot:$ouverte"
         page != Page.RECHERCHE && page != Page.DEFINITION -> page.name
         texte.isBlank() -> "accueil"
         else -> "resultats"
@@ -174,17 +182,26 @@ fun Ecran(etat: Etat = viewModel()) {
         Crossfade(vue, Modifier.weight(1f), animationSpec = tween(220), label = "page") { v ->
             if (dico != null) when (v) {
                 "accueil" -> Accueil(dico) { aller(Page.VERIFIER) }
-                "resultats" -> Resultats(etat, dico, texte, liste, { ouverte = it; aller(Page.DEFINITION) }) { depart = ""; aller(Page.AJOUTER) }
+                "resultats" -> Resultats(etat, dico, texte, liste, { ouverte = it; aller(Page.DEFINITION) }) { ajouter() }
                 Page.VERIFIER.name -> Verifier(etat, dico)
                 Page.QUESTIONS.name -> Questions(etat, dico)
                 Page.PROFIL.name -> Profil(etat, dico)
                 Page.REGLAGES.name -> Reglages(etat, dico)
-                Page.AJOUTER.name -> Ajouter(etat, depart.ifEmpty { texte.trim() }) { aller(Page.RECHERCHE) }
+                Page.AJOUTER.name -> Ajouter(etat, depart.ifEmpty { texte.trim() }, langue, departSens, ameliore) { aller(Page.RECHERCHE) }
                 else -> {
                     val e = dico.entrees.find { "mot:${it.id}" == v }
                     val f = if (v.startsWith("mot:$PREFIXE_FORME")) dico.formes.find { "mot:$PREFIXE_FORME${it.mot}" == v } else null
-                    if (e != null) Definition(e)
-                    else if (f != null) SansDefinition(f) { depart = f.mot; aller(Page.AJOUTER) }
+                    val x = if (v.startsWith("mot:$PREFIXE_EXPR")) dico.expressions.find { "mot:$PREFIXE_EXPR${it.id}" == v } else null
+                    when {
+                        e != null -> Definition(e, etat, dico)
+                        f != null -> SansDefinition(f) { ajouter(f.mot, "gun") }
+                        x != null -> FicheExpression(x)
+                        v.startsWith("mot:$PREFIXE_PROP") -> Propositions(
+                            etat, dico, v.removePrefix("mot:$PREFIXE_PROP"),
+                            ameliorer = { ajouter(it.gun, "gun", it.fr, it.cle) },
+                            autreSens = { ajouter(it, "gun") },
+                        )
+                    }
                 }
             }
         }

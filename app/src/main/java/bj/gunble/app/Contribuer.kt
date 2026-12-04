@@ -294,7 +294,7 @@ private fun ColumnScope.ListeReponses(etat: Etat, reponses: List<Reponse>, suivi
                     Column(Modifier.weight(1f)) {
                         Mot(r.mot, taille = 28, gras = true, lignes = 1)
                         Mot(
-                            listOf(r.verdict.replace('_', ' '), suivi(r) ?: "", r.gun, r.sens, r.exemple, r.note)
+                            listOf(if (r.bloc == "aime") "j'aime" else r.verdict.replace('_', ' '), suivi(r) ?: "", r.gun, r.sens, r.exemple, r.note)
                                 .filter { it.isNotBlank() }.distinct().joinToString(" · "),
                             taille = 21, couleur = Doux, lignes = 2,
                         )
@@ -330,30 +330,53 @@ private fun Chiffres(rangs: List<List<Pair<Int, String>>>) = Column(verticalArra
 
 // --- Nouveau mot : le mot cherché n'existe pas, ou pas comme il faut ------------------------------------------------
 
+/**
+ * Proposer un mot. `langue` : « gun » si `depart` est du gun, « fr » si c'est du français, vide = à choisir
+ * (sans choix, on se trompait de sens : « à moins que » proposé comme mot gun).
+ * `ameliore` : clé de la proposition améliorée ; elle reçoit aussi la correction, datée.
+ */
 @Composable
-fun Ajouter(etat: Etat, depart: String, fini: () -> Unit) = Defilante {
-    var enGun by rememberSaveable { mutableStateOf(true) }
-    var gun by remember { mutableStateOf(TextFieldValue(depart)) }
-    var sens by rememberSaveable { mutableStateOf("") }
+fun Ajouter(etat: Etat, depart: String, langue: String = "", sensDepart: String = "", ameliore: String = "", fini: () -> Unit) = Defilante {
+    var enGun by rememberSaveable { mutableStateOf(if (langue.isEmpty()) null else langue == "gun") }
+    var gun by remember { mutableStateOf(TextFieldValue(if (langue == "gun") depart else "")) }
+    var sens by rememberSaveable { mutableStateOf(if (langue == "fr") depart else sensDepart) }
     var exemple by remember { mutableStateOf(TextFieldValue("")) }
     var note by rememberSaveable { mutableStateOf("") }
-    Dur("« $depart » est un mot…", taille = 24, couleur = Doux)
-    Choix(listOf("gun", "français"), if (enGun) 0 else 1) {
+    val choisi = enGun
+    when {
+        ameliore.isNotEmpty() -> Dur("Améliorer le sens de « $depart »", taille = 24, couleur = Doux)
+        depart.isEmpty() -> Dur("Ton mot est en…", taille = 24, couleur = Doux)
+        else -> Dur("« $depart » est un mot…", taille = 24, couleur = Doux)
+    }
+    if (ameliore.isEmpty()) Choix(listOf("gun", "français"), when (choisi) { true -> 0; false -> 1; null -> -1 }) {
         val versGun = it == 0
-        if (versGun != enGun) {
-            val (g, f) = gun.text to sens
-            gun = TextFieldValue(f)
-            sens = g
-            enGun = versGun
+        when (choisi) {
+            null -> if (versGun) gun = TextFieldValue(depart) else sens = depart   // premier choix : le mot va à sa place
+            versGun -> {}
+            else -> {                                                               // on change d'avis : on échange
+                val (g, f) = gun.text to sens
+                gun = TextFieldValue(f)
+                sens = g
+            }
         }
+        enGun = versGun
+    }
+    if (choisi == null) {
+        Dur("Choisis d'abord la langue du mot.", taille = 22, couleur = Doux)
+        Bouton("Annuler", Modifier.fillMaxWidth(), Gris, action = fini)
+        return@Defilante
     }
     ChampGun(gun, { gun = it }, "Le mot en gun")
     ChampTexte(sens, { sens = it }, "Son sens en français")
     ChampGun(exemple, { exemple = it }, "Une phrase en gun (facultatif)", 2)
     ChampTexte(note, { note = it }, "Remarque, région… (facultatif)")
     Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
-        Bouton("Proposer ce mot", Modifier.fillMaxWidth(), Vert, formeBloc(bas = false), actif = gun.text.isNotBlank() && sens.isNotBlank()) {
+        Bouton(
+            if (ameliore.isNotEmpty()) "Proposer ce sens" else "Proposer ce mot", Modifier.fillMaxWidth(), Vert, formeBloc(bas = false),
+            actif = gun.text.isNotBlank() && sens.isNotBlank(),
+        ) {
             val g = gun.text.trim()
+            if (ameliore.isNotEmpty()) etat.repondre(Reponse("ajouts", ameliore, g, "corrige", sens = sens.trim(), gun = g, note = note.trim()))
             etat.repondre(
                 Reponse(
                     "ajouts", Recherche.cleGun(g) + "=" + Recherche.cleFr(sens), g, "propose",

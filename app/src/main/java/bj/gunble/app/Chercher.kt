@@ -1,6 +1,9 @@
 package bj.gunble.app
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +75,7 @@ fun Globe() = BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
 @Composable
 fun Accueil(dico: Dictionnaire, participer: () -> Unit) = Box(Modifier.fillMaxSize().navigationBarsPadding()) {
     Column(
-        Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = (MARGE + 8).u, bottom = 232.u)
+        Modifier.align(Alignment.BottomEnd).padding(start = MARGE.u, end = (MARGE + 8).u, bottom = 150.u)
             // voile sombre derrière le texte : sur les petits écrans, l'accroche passe sur le globe
             .drawBehind {
                 drawRect(
@@ -87,7 +90,8 @@ fun Accueil(dico: Dictionnaire, participer: () -> Unit) = Box(Modifier.fillMaxSi
     ) {
         Dur("LE GUN DANS TA POCHE", taille = 39.6, gras = true, couleur = Color.White.copy(alpha = 0.9f), alignement = TextAlign.End)
         Dur(
-            "${nombre(dico.entrees.size)} mots, même sans réseau.\nEt il grandit avec toi : chaque mot\nque tu vérifies le rend plus sûr.",
+            "${nombre(dico.entrees.size + dico.formes.size)} mots, même sans réseau.\n" +
+                "${nombre(dico.formes.size)} attendent encore leur sens :\nchaque réponse rend Gunble plus sûr.",
             Modifier.padding(top = 14.u), taille = 27, couleur = Color(0xFFCCCCCC).copy(alpha = 0.81f), alignement = TextAlign.End,
             interligne = 1.2.em,
         )
@@ -97,9 +101,22 @@ fun Accueil(dico: Dictionnaire, participer: () -> Unit) = Box(Modifier.fillMaxSi
 
 // --- Résultats -----------------------------------------------------------------------------------------------------
 
+/** Mots nouveaux pas encore dans le dictionnaire : ceux des autres (en attente ou discutés) et les miens. */
+fun propositionsOuvertes(etat: Etat, dico: Dictionnaire): List<Nouveau> {
+    val admis = dico.communaute.admis
+    val miens = etat.carnet.reponses.values.filter { it.bloc == "ajouts" && it.verdict == "propose" && it.cle !in admis }
+        .map { Nouveau(it.cle, "", it.gun, it.sens, it.exemple, Vote("en_attente", 1, 0), it.date.take(10), etat.carnet.nom.trim()) }
+    return (dico.communaute.ouverts + miens).distinctBy { it.cle }
+}
+
+/** Ma proposition (pas encore comptée par les autres) ? */
+fun estMienne(etat: Etat, cle: String) = etat.carnet.reponses[etat.carnet.clef("ajouts", cle)]?.verdict == "propose"
+
 @Composable
 fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListState, ouvrir: (String) -> Unit, proposer: () -> Unit) {
-    val mots = remember(texte, dico) { Recherche.chercher(dico.entrees, texte) }
+    // les mots proposés se rangent avec les autres : même recherche, même ordre (pertinence, puis alphabet)
+    val ouverts = remember(etat.tour, dico) { propositionsOuvertes(etat, dico).map { it.enEntree() }.distinctBy { it.id } }
+    val mots = remember(texte, dico, ouverts) { Recherche.chercher(dico.entrees + ouverts, texte) }
     // mots de la Bible et des cantiques encore sans définition
     val formes = remember(texte, dico) { Recherche.chercherFormes(dico.formes, texte) }
     val expressions = remember(texte, dico) {
@@ -107,17 +124,7 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
         val f = Recherche.cleFr(texte)
         if (f.length < 3) emptyList() else dico.expressions.filter { g in Recherche.cleGun(it.gun) || f in Recherche.cleFr(it.fr) }
     }
-    // mots nouveaux pas encore dans le dictionnaire : proposés sur ce téléphone, ou par un autre locuteur (cle, gun, sens)
-    val ajouts = remember(texte, etat.tour, dico) {
-        val g = Recherche.cleGun(texte)
-        val f = Recherche.cleFr(texte)
-        val admis = dico.communaute.admis
-        val miens = etat.carnet.reponses.values.filter { it.bloc == "ajouts" && it.verdict == "propose" && it.cle !in admis }
-            .map { Triple(it.cle, it.gun, it.sens) }
-        (miens + dico.communaute.enAttente.map { Triple(it.cle, it.gun, it.fr) }).distinctBy { it.first }
-            .filter { (_, gun, sens) -> g in Recherche.cleGun(gun) || f in Recherche.cleFr(sens) }
-    }
-    val total = mots.size + formes.size + expressions.size + ajouts.size
+    val total = mots.size + formes.size + expressions.size
     val touches = LocalSoftwareKeyboardController.current
     LaunchedEffect(liste.isScrollInProgress) { if (liste.isScrollInProgress) touches?.hide() }
     val clavier = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
@@ -130,20 +137,22 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
             if (total == 0) item {
                 Dur("« ${texte.trim()} » n'est pas encore dans le dictionnaire.", Modifier.padding(bottom = 14.u), taille = 26, couleur = Doux)
             }
-            itemsIndexed(ajouts, key = { _, r -> "ajout:" + r.first }) { i, (_, gun, sens) ->
-                Carte(i == 0, i == total - 1, gun, sens, "en attente" to Color(0xFF7A7A7A), Modifier)
-            }
             itemsIndexed(mots, key = { _, e -> e.id }) { i, e ->
-                val n = ajouts.size + i
-                Carte(n == 0, n == total - 1, e.mot, if (Recherche.parAnglais(e, texte)) e.resume + " · " + e.resumeEn else e.resume, etiquette(e), Modifier.clickable { ouvrir(e.id) })
+                if (e.id.startsWith(PREFIXE_NOUVEAU)) {
+                    val cle = e.id.removePrefix(PREFIXE_NOUVEAU)
+                    val marque = if (estMienne(etat, cle)) "en attente" to GRIS_ATTENTE else etiquette(e)
+                    Carte(i == 0, i == total - 1, e.mot, e.resume, marque, Modifier.clickable { ouvrir(PREFIXE_PROP + Recherche.cleGun(e.mot)) })
+                } else {
+                    Carte(i == 0, i == total - 1, e.mot, if (Recherche.parAnglais(e, texte)) e.resume + " · " + e.resumeEn else e.resume, etiquette(e), Modifier.clickable { ouvrir(e.id) })
+                }
             }
             itemsIndexed(formes, key = { _, f -> "forme:" + f.mot }) { i, f ->
-                val n = ajouts.size + mots.size + i
-                Carte(n == 0, n == total - 1, f.mot, provenance(f), "sans définition" to Color(0xFF7A7A7A), Modifier.clickable { ouvrir(PREFIXE_FORME + f.mot) })
+                val n = mots.size + i
+                Carte(n == 0, n == total - 1, f.mot, provenance(f), "sans définition" to GRIS_ATTENTE, Modifier.clickable { ouvrir(PREFIXE_FORME + f.mot) })
             }
             itemsIndexed(expressions, key = { _, x -> x.id }) { i, x ->
-                val n = ajouts.size + mots.size + formes.size + i
-                Carte(n == 0, n == total - 1, x.gun, x.fr, null, Modifier, x.motAMot.joinToString("  ") { (m, g) -> "$m « $g »" })
+                val n = mots.size + formes.size + i
+                Carte(n == 0, n == total - 1, x.gun, x.fr, null, Modifier.clickable { ouvrir(PREFIXE_EXPR + x.id) }, x.motAMot.joinToString("  ") { (m, g) -> "$m « $g »" })
             }
             item {
                 Bouton(
@@ -155,6 +164,113 @@ fun Resultats(etat: Etat, dico: Dictionnaire, texte: String, liste: LazyListStat
         OmbreHaute()
         OmbreBasse()
     }
+}
+
+val GRIS_ATTENTE = Color(0xFF7A7A7A)
+const val PREFIXE_PROP = "prop:"
+const val PREFIXE_EXPR = "expr:"
+
+/** « 2026-12-04 » -> « 4 déc. 2026 » */
+fun jour(iso: String): String {
+    val m = Regex("(\\d{4})-(\\d{2})-(\\d{2})").find(iso) ?: return iso
+    val (a, mo, j) = m.destructured
+    val mois = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+    return "${j.toInt()} ${mois.getOrElse(mo.toInt() - 1) { mo }} $a"
+}
+
+/** Un mot proposé, pas encore dans le dictionnaire : toutes ses propositions, datées ; on vote, on améliore, ou on propose un autre sens. */
+@Composable
+fun Propositions(etat: Etat, dico: Dictionnaire, cleMot: String, ameliorer: (Nouveau) -> Unit, autreSens: (String) -> Unit) = Box(Modifier.fillMaxSize()) {
+    val props = remember(etat.tour, dico, cleMot) {
+        propositionsOuvertes(etat, dico).filter { Recherche.cleGun(it.gun) == cleMot }.sortedBy { it.date }
+    }
+    val gun = props.lastOrNull()?.gun ?: cleMot
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = (MARGE + 12).u, end = MARGE.u, top = 28.u, bottom = 260.u),
+        verticalArrangement = Arrangement.spacedBy(10.u),
+    ) {
+        Mot(gun, taille = if (gun.length > 12) 52 else 71, gras = true, couleur = Color.White.copy(alpha = 0.81f))
+        Etiquette("nouveau mot", GRIS_ATTENTE, forme = RoundedCornerShape(50))
+        Dur(
+            "Proposé par des locuteurs, pas encore vérifié. Dis si c'est juste, améliore le sens, ou propose-en un autre.",
+            taille = 23, couleur = Doux,
+        )
+        props.forEach { p -> Proposition(etat, p) { ameliorer(p) } }
+        Bouton("Proposer un autre sens", Modifier.padding(top = 18.u).fillMaxWidth(), Vert) { autreSens(gun) }
+    }
+    OmbreHaute()
+    OmbreBasse(190)
+}
+
+@Composable
+private fun Proposition(etat: Etat, p: Nouveau, ameliorer: () -> Unit) {
+    val c = etat.carnet
+    val moi = c.reponses[c.clef("ajouts", p.cle)]
+    Column(
+        Modifier.padding(top = 14.u).fillMaxWidth().clip(formeBloc(bas = moi != null)).background(Gris)
+            .padding(start = 22.u, end = 22.u, top = 16.u, bottom = 16.u),
+        verticalArrangement = Arrangement.spacedBy(6.u),
+    ) {
+        Mot(p.fr, taille = 32, gras = true)
+        if (p.exemple.isNotEmpty()) Mot(p.exemple, taille = 25, couleur = Doux)
+        Dur(
+            listOfNotNull(
+                if (p.par.isNotEmpty()) "proposé par ${p.par}" else "proposé",
+                if (p.date.isNotEmpty()) "le ${jour(p.date)}" else null,
+            ).joinToString(" ") + " · ${p.vote.pour} pour · ${p.vote.contre} contre" + if (p.vote.etat == "discute") " · discuté" else "",
+            taille = 20, couleur = Pale,
+        )
+        if (moi != null) Dur(
+            when (moi.verdict) {
+                "propose" -> "C'est ta proposition. Les autres locuteurs vont la vérifier."
+                "juste" -> "Tu as dit : juste. Merci !"
+                else -> "Tu as dit : ${moi.verdict}. Merci !"
+            },
+            taille = 21, couleur = Doux,
+        )
+    }
+    // pas encore d'avis de ce téléphone : voter, ou améliorer (une nouvelle proposition, datée)
+    if (moi == null) Row(horizontalArrangement = Arrangement.spacedBy(JOINT.u)) {
+        fun voter(v: String) = etat.repondre(Reponse("ajouts", p.cle, p.gun, v, sens = if (v == "juste") p.fr else "", gun = p.gun))
+        Bouton("Juste", Modifier.weight(1f), Vert, formeBloc(haut = false, droite = false)) { voter("juste") }
+        Bouton("Faux", Modifier.weight(1f), Orange, formeBloc(haut = false, gauche = false, droite = false)) { voter("faux") }
+        Bouton("Améliorer", Modifier.weight(1f), Gris, formeBloc(haut = false, gauche = false), action = ameliorer)
+    }
+}
+
+/** Une expression : le sens, le mot à mot, des exemples. */
+@Composable
+fun FicheExpression(x: Expression) = Box(Modifier.fillMaxSize()) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = (MARGE + 12).u, end = MARGE.u, top = 28.u, bottom = 260.u),
+        verticalArrangement = Arrangement.spacedBy(10.u),
+    ) {
+        Mot(x.gun, taille = if (x.gun.length > 14) 44 else 60, gras = true, couleur = Color.White.copy(alpha = 0.81f))
+        Etiquette(
+            when (x.statut) { "validated" -> "validé"; "review" -> "relu"; else -> "expression" },
+            if (x.statut == "validated" || x.statut == "review") Vert else GRIS_ATTENTE, forme = RoundedCornerShape(50),
+        )
+        Mot(x.fr, Modifier.padding(top = 12.u), taille = 34)
+        if (x.en.isNotEmpty()) Mot(x.en, taille = 24, couleur = Doux)
+        if (x.motAMot.isNotEmpty()) {
+            Dur("Mot à mot", Modifier.padding(top = 20.u), taille = 26, gras = true)
+            Column(verticalArrangement = Arrangement.spacedBy(JOINT.u)) {
+                x.motAMot.forEachIndexed { i, (m, g) ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(formeBloc(i == 0, i == x.motAMot.lastIndex)).background(Gris)
+                            .padding(horizontal = 22.u, vertical = 12.u),
+                        horizontalArrangement = Arrangement.spacedBy(16.u), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Mot(m, taille = 27, gras = true)
+                        Mot(g, taille = 23, couleur = Doux)
+                    }
+                }
+            }
+        }
+        x.exemples.forEachIndexed { i, ex -> Citation(ex, i == 0, i == x.exemples.lastIndex) }
+    }
+    OmbreHaute()
+    OmbreBasse(190)
 }
 
 const val PREFIXE_FORME = "forme:"
@@ -213,13 +329,35 @@ private fun Carte(premier: Boolean, dernier: Boolean, titre: String, texte: Stri
 // --- Définition ------------------------------------------------------------------------------------------------------
 
 @Composable
-fun Definition(e: Entree) = Box(Modifier.fillMaxSize()) {
+fun Definition(e: Entree, etat: Etat, dico: Dictionnaire) = Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = (MARGE + 12).u, end = MARGE.u, top = 28.u, bottom = 260.u),
         verticalArrangement = Arrangement.spacedBy(10.u),
-    ) { Fiche(e) }
+    ) {
+        Fiche(e)
+        Aime(etat, e, dico.communaute.mots[e.id]?.aime ?: 0)
+    }
     OmbreHaute()
     OmbreBasse(190)
+}
+
+/** J'aime : plus un sens est aimé, plus il est sûr (une voix pour, comptée chaque nuit). */
+@Composable
+private fun Aime(etat: Etat, e: Entree, n: Int) {
+    val c = etat.carnet
+    val aime = remember(etat.tour, e.id) { c.reponses[c.clef("aime", e.id)] }
+    Row(Modifier.padding(top = 26.u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.u)) {
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).background(if (aime != null) Orange else Gris)
+                .clickable { if (aime != null) etat.annuler(aime) else etat.repondre(Reponse("aime", e.id, e.mot, "juste")) }
+                .padding(start = 26.u, end = 30.u, top = 14.u, bottom = 14.u),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.u),
+        ) {
+            Icon(painterResource(R.drawable.ic_aime), null, Modifier.size(34.u), tint = Color.White)
+            Dur(if (aime != null) "Tu aimes" else "J'aime", Modifier.recentre(27), taille = 27, couleur = Color.White)
+        }
+        if (n > 0) Dur(if (n == 1) "1 personne aime ce sens" else "${nombre(n)} personnes aiment ce sens", taille = 22, couleur = Doux)
+    }
 }
 
 @Composable

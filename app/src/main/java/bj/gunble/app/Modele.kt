@@ -37,7 +37,10 @@ data class Entree(
         .map { Recherche.cleFr(it).removePrefix("to ") }.filter { it.isNotEmpty() }
 }
 
-data class Expression(val id: String, val gun: String, val fr: String, val motAMot: List<Pair<String, String>>)
+data class Expression(
+    val id: String, val gun: String, val fr: String, val motAMot: List<Pair<String, String>>,
+    val en: String = "", val statut: String = "", val exemples: List<Exemple> = emptyList(),
+)
 data class ACollecter(val fr: String, val en: String, val domaine: String)
 data class AExpliquer(val mot: String, val exemples: List<Exemple>)
 
@@ -58,10 +61,13 @@ data class Forme(val mot: String, val bible: Int, val cantiques: Int, val nomPro
 }
 
 /** Décision de la communauté OFLIN : en_cours, en_attente, propose, valide, relu, discute, refuse. */
-data class Vote(val etat: String, val pour: Int, val contre: Int)
+data class Vote(val etat: String, val pour: Int, val contre: Int, val aime: Int = 0)
 
 /** Mot nouveau proposé par des locuteurs ; `cle` = cleGun(gun) + "=" + cleFr(sens), comme dans l'application. */
-data class Nouveau(val cle: String, val id: String, val gun: String, val fr: String, val exemple: String, val vote: Vote) {
+data class Nouveau(
+    val cle: String, val id: String, val gun: String, val fr: String, val exemple: String, val vote: Vote,
+    val date: String = "", val par: String = "",   // première proposition : jour (aaaa-mm-jj) et pseudo
+) {
     /** Pour le montrer dans Vérifier comme un mot du dictionnaire. */
     fun enEntree() = Entree(
         id = PREFIXE_NOUVEAU + cle, mot = gun, categorie = "", statut = "en_attente",
@@ -79,12 +85,15 @@ data class Communaute(val mots: Map<String, Vote>, val nouveaux: List<Nouveau>) 
     /** Proposés par une seule personne : les autres doivent les vérifier. */
     val enAttente: List<Nouveau> get() = nouveaux.filter { it.vote.etat == "en_attente" }
 
+    /** Pas encore dans le dictionnaire, mais visibles de tous : en attente ou contestés. */
+    val ouverts: List<Nouveau> get() = nouveaux.filter { it.vote.etat == "en_attente" || it.vote.etat == "discute" }
+
     /** Déjà entrés dans le dictionnaire. */
     val admis: Set<String> get() = nouveaux.filter { it.vote.etat in setOf("propose", "valide", "relu") }.map { it.cle }.toSet()
 
     /** Le vote auquel une réponse de ce téléphone a pris part ; null si elle n'est pas encore comptée. */
     fun vote(r: Reponse): Vote? = when (r.bloc) {
-        "reponses" -> mots[r.cle]
+        "reponses", "aime" -> mots[r.cle]
         "collecte" -> parCle[Recherche.cleGun(r.gun) + "=" + Recherche.cleFr(r.cle)]?.vote
         "explications" -> parCle[Recherche.cleGun(r.cle) + "=" + Recherche.cleFr(r.sens)]?.vote
         else -> parCle[r.cle]?.vote
@@ -136,7 +145,7 @@ object Recherche {
     /** Le mot n'a été trouvé que par son sens anglais : la liste montre alors aussi l'anglais. */
     fun parAnglais(e: Entree, texte: String): Boolean = score(e, cleGun(texte), cleFr(texte)) in listOf(2, 5, 8)
 
-    /** Mots sans définition : le gun seulement, mot exact, puis début, puis milieu ; les plus fréquents d'abord. */
+    /** Mots sans définition : le gun seulement, mot exact, puis début, puis milieu ; puis par ordre alphabétique. */
     fun chercherFormes(formes: List<Forme>, texte: String, max: Int = 20): List<Forme> {
         val gun = cleGun(texte)
         if (gun.isEmpty()) return emptyList()
@@ -147,7 +156,7 @@ object Recherche {
                 gun.length >= 3 && gun in f.cle -> 2
                 else -> null
             }?.let { it to f }
-        }.sortedWith(compareBy<Pair<Int, Forme>> { it.first }.thenByDescending { it.second.bible + it.second.cantiques })
+        }.sortedWith(compareBy<Pair<Int, Forme>> { it.first }.thenBy { it.second.cle }.thenBy { it.second.mot })
             .take(max).map { it.second }
     }
 
@@ -157,7 +166,7 @@ object Recherche {
         if (gun.isEmpty() || fr.isEmpty()) return emptyList()
         return entrees.mapNotNull { e -> score(e, gun, fr)?.let { it to e } }
             .sortedWith(compareBy<Pair<Int, Entree>> { it.first }.thenBy { it.second.nomPropre }
-                .thenByDescending { it.second.frequence }.thenBy { it.second.mot })
+                .thenBy { cleGun(it.second.mot) }.thenBy { it.second.mot })
             .take(max).map { it.second }
     }
 }
@@ -186,11 +195,11 @@ object Lecture {
         val votes = c?.optJSONObject("mots")
         val communaute = Communaute(
             mots = votes?.keys()?.asSequence()?.associateWith { k ->
-                votes.getJSONArray(k).let { Vote(it.getString(0), it.getInt(1), it.getInt(2)) }
+                votes.getJSONArray(k).let { Vote(it.getString(0), it.getInt(1), it.getInt(2), it.optInt(3)) }
             } ?: emptyMap(),
             nouveaux = c?.optJSONArray("nouveaux").objets().map {
                 Nouveau(it.getString("cle"), it.txt("id"), it.getString("gun"), it.txt("fr"), it.txt("exemple"),
-                    Vote(it.getString("etat"), it.optInt("pour"), it.optInt("contre")))
+                    Vote(it.getString("etat"), it.optInt("pour"), it.optInt("contre")), it.txt("date"), it.txt("par"))
             },
         )
         val expressions = d.optJSONArray("expressions").objets().map { o ->
@@ -198,7 +207,7 @@ object Lecture {
             val paires = if (mm == null) emptyList() else List(mm.length()) { i ->
                 mm.getJSONArray(i).let { it.getString(0) to it.getString(1) }
             }
-            Expression(o.getString("id"), o.getString("gun"), o.txt("fr"), paires)
+            Expression(o.getString("id"), o.getString("gun"), o.txt("fr"), paires, o.txt("en"), o.txt("statut"), exemples(o))
         }
         return Dictionnaire(
             version = m.getString("version"), date = m.txt("date"), entrees = entrees, expressions = expressions,
